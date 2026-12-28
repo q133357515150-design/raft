@@ -598,8 +598,9 @@ function paintGrid(msg=''){
 const stationItems=['楼梯','二层平台','风帆','船锚','收集网'];
 const upperZ=1.22;
 function levelObjects(){return tiles.flatMap(t=>t.loft?[t,t.loft]:[t])}
+const interactionRange=0.6; // 以甲板格为单位，按钮和点击使用相同距离。
 function closeTo(t){
- return !!t&&!driving&&!ashore()&&!!t.high===!!player.high&&dist(t,player)<=1.48&&levelObjects().includes(t);
+ return !!t&&!driving&&!ashore()&&!!t.high===!!player.high&&dist(t,player)<=interactionRange&&levelObjects().includes(t);
 }
 function bench(t){return closeTo(t)&&t.house==='工作台'}
 function craft(t){
@@ -730,7 +731,10 @@ function machineMenu(t){
  }
 }
 function nearby(){
- return levelObjects().filter(t=>t.house&&t.house!=='楼梯'&&closeTo(t)).sort((a,b)=>dist(a,player)-dist(b,player))[0];
+ // 舵轮和设施范围重叠时选最近者，点击时重新判断。
+ const targets=levelObjects().filter(t=>t.house&&t.house!=='楼梯'&&closeTo(t));
+ if(!hook&&!holding&&closeTo(helm))targets.push(helm);
+ return targets.sort((a,b)=>dist(a,player)-dist(b,player))[0];
 }
 function equip(name){
  const v=L.armory[name];spear=!!v;
@@ -1269,11 +1273,11 @@ $('use').onclick=()=>{
  if(paused||rotating)return;
  if(building)return install();
  if(driving)return stopDrive();
- if(!ashore()&&nearby()&&(player.high||dist(player,helm)>1.35||dist(player,nearby())<dist(player,helm)))return inspect(nearby());
- if(player.high)return;
  if(nearestNode)return haul();
+ const target=nearby();
+ if(!target)return;
+ if(target!==helm)return inspect(target);
  if(shark){notify('先驱赶鲨鱼再驾驶');return}
- if(ashore()||dist(player,helm)>1.35||hook||holding)return;
  resetInput();goal=null;building=false;driving=true;L.moored=false;
  yaw=seaMap.bearing;pitch=.17;
  notify('上推前进 · 下拉倒车 · 左右转向');
@@ -1332,13 +1336,9 @@ function navigation(){
   if(nearestNode)action=(nearestNode.kind===0?'砍伐':'采集')+nodeNames[nearestNode.kind];
   line=islandNames[t.type]+' · 剩余 '+available.length+' 处 · 返船 '+Math.ceil(2*dist(player,bridge.from))+'米 '+bearingHint(dist(player,bridge.to)>.46&&!onBridge(player)?bridge.to:bridge.from);
  }else{
-  if(!building&&!hook&&!holding&&dist(player,helm)<=1.35)action='操控木筏';
+  const target=nearby();
+  if(target)action=target===helm?'操控木筏':'打开'+target.house;
   if(shore)line='跳板 '+Math.ceil(2*dist(player,bridge.to))+'米 · '+bearingHint(dist(player,bridge.from)>.6?bridge.from:bridge.to)+' · 步行上岛';
- }
- if(!ashore()&&!driving){
-  const obj=nearby();
-  if(player.high)action='';
-  if(obj&&(player.high||dist(player,helm)>1.35||dist(player,obj)<dist(player,helm)))action='打开'+obj.house;
  }
  if(building&&ashore()){building=false;notify('已取消摆放 · 物品保留在背包')}
  if(building)action='确认放置';
