@@ -133,9 +133,18 @@ body.mobile #full{display:flex}
  .mobile #hud .meter{padding:2px 4px;font-size:10px}
  .mobile #hud .meter span{width:48px}
 }
+#cast{-webkit-touch-callout:none}
+#reel,#use,#nav{position:fixed;left:50%;transform:translate(-50%,-50%);white-space:nowrap;background:#062338e8;color:white;border-radius:14px;padding:8px 14px;font-size:13px}
+#reel{top:42%;text-align:center;min-width:165px}
+#lineFill{background:#63ebc8;height:6px;border-radius:3px;margin-top:6px}
+#use{top:59%;background:#ffda81;color:#153348;min-height:38px}
+#nav{top:19%;font-size:12px;max-width:75vw}
+.record{text-align:center;padding:7px;border-radius:12px;background:#42617a;color:#c2d9df;font-size:12px}
+.record.known{background:#134961;color:#fff4bf}
+.record canvas{position:static;width:100%;height:40px;object-fit:contain}
 </style>
 <canvas id="sea"></canvas>
-<main><div id="aim"></div><div id="joy"><div></div></div><button id="cast">抛钩</button>
+<main><div id="nav" hidden></div><button id="use" hidden></button><div id="reel" hidden>按住收线<div id="lineFill"></div></div><div id="aim"></div><div id="joy"><div></div></div><button id="cast">抛钩</button>
 <header><div class="brand chip">Raft</div>
 <section id="bag"></section><section><div class="chip" id="day"></div><button id="full">全屏</button><button id="pause" aria-label="暂停">❚❚</button></section></header>
 <div id="hud"></div>
@@ -163,7 +172,7 @@ function pause(stop=true){
 }
 const dayLength=60;
 const day=()=>1+Math.floor(time/dayLength);
-const interval=()=>Math.max(19,32-time/22);
+const interval=()=>2*Math.max(19,32-time/22);
 let total=0;
 function score(){return Math.floor(time)+total*5+hits*30+tiles.length*10}
 $('pause').onclick=()=>pause();
@@ -211,10 +220,11 @@ for(const m of machines){
  m.btn=action(()=>{
   if(!m.built){if(pay(m.cost)){m.built=true;notify(m.name+' 已就绪')}return}
   if(m.done===null){
-   if(m.stat===1&&!pay([0,0,0,1])){notify('先用钩子捕鱼');return}
+   if(m.stat===1)return cookMenu();
    m.done=time+4;
   }else if(time>=m.done){
-   stats[m.stat]=Math.min(100,stats[m.stat]+50);
+   const [f,d]=m.stat===1?food(L.meal):[0,50];
+   stats[1]=Math.min(100,stats[1]+f);stats[2]=Math.min(100,stats[2]+d);
    stats[0]=Math.min(100,stats[0]+6);m.done=null;notify(m.use+' · 恢复体力');
   }
  });
@@ -224,13 +234,13 @@ function label(btn,name,detail,ready=false){
  if(btn.innerHTML!==html)btn.innerHTML=html;
  btn.classList.toggle('ready',ready);
 }
-let building=false,spear=false,shark=null,nextRaid=32,hits=0;
+let building=false,spear=false,shark=null,nextRaid=64,hits=0;
 const dirs=[[1,0],[-1,0],[0,1],[0,-1]];
 const around=t=>dirs.map(([x,y])=>({x:t.x+x,y:t.y+y}));
 function sites(){
  const free=new Map();
  for(const t of tiles)for(const q of around(t)){
-  if(!tile(q))
+  if(!tile(q)&&(!shore||dist(q,shore)>shore.src.r+.75))
    free.set(q.x+','+q.y,q);
  }
  return [...free.values()];
@@ -268,12 +278,13 @@ function raid(dt){
  if(!shark&&time>=nextRaid){
   const candidates=[];
   for(const t of tiles){
-   if(!connected(t))continue;
+   if(t.helm||!connected(t))continue;
    for(const [x,y] of dirs){
     if(!tiles.some(q=>(q.x-t.x)*x+(q.y-t.y)*y>0))
      candidates.push({t,x,y,eta:8,hp:3,cool:0});
    }
   }
+  if(!candidates.length){nextRaid=time+interval();return}
   shark=candidates[Math.floor(random()*candidates.length)];
   shark.giant=day()>=2&&(random()<.45||hits===1);
   if(shark.giant)shark.hp=7;
@@ -288,7 +299,7 @@ function raid(dt){
   }
   tiles.splice(tiles.indexOf(shark.t),1);goal=null;
   if(!tiles.length){finish('木筏沉没');return}
-  if(!tile(player)){
+  if(!tile(player)&&!shore){
    const safe=tiles.slice().sort((a,b)=>dist(a,player)-dist(b,player))[0];
    player.x=safe.x;player.y=safe.y;
   }
@@ -309,7 +320,7 @@ function display(){
  for(const m of machines){
   const busy=m.done!==null,ready=busy&&time>=m.done;
   label(m.btn,!m.built?'制作'+m.name:ready?m.use:busy?'加工中':m.start,
-    !m.built?m.recipe:ready?'恢复 50':busy?Math.ceil(m.done-time)+' 秒':m.stat===1?'1 鲜鱼':'海水免费',ready);
+    !m.built?m.recipe:ready?(m.stat===1?titleOf(L.meal):'恢复 50'):busy?Math.ceil(m.done-time)+' 秒':m.stat===1?'1 鲜鱼':'海水免费',ready);
  }
 }
 function finish(msg){
@@ -397,6 +408,7 @@ const saveKey='drift-log-v2';
 function save(){
  try{
   if(ended){localStorage.removeItem(saveKey);return}
+  if(L.seaMap){L.seaMap.ashore=ashore();L.seaMap.facing=yaw}
   localStorage.setItem(saveKey,JSON.stringify({time,total,hits,spear,nextRaid,shark,bag,tiles,stats,player,L,
     machines:machines.map(m=>({built:m.built,done:m.done}))}));
   lastSave=time;
@@ -406,6 +418,7 @@ function restore(){
  try{
   const d=JSON.parse(localStorage.getItem(saveKey));
   if(!d?.tiles?.length)return;
+  if(!d.L.fishBag&&!d.shark)d.nextRaid=d.time+2*Math.max(0,d.nextRaid-d.time);
   ({time,total,hits,spear,nextRaid,shark}=d);
   for(const [arr,values] of [[tiles,d.tiles],[stats,d.stats],[bag,d.bag]])arr.splice(0,arr.length,...values);
   Object.assign(player,d.player);Object.assign(L,d.L);
@@ -422,19 +435,19 @@ function tickWorld(dt){
  }
  if(storm()&&time>=L.bolt){
   L.bolt=time+3.5;flash=time+.17;tone(68,.65,.09,'triangle');
-  if(!L.moored&&!has('小屋')){stats[0]=Math.max(0,stats[0]-4);notify('大浪来袭 · 生命 −4')}
+  if(!ashore()&&!L.moored&&!has('小屋')){stats[0]=Math.max(0,stats[0]-4);notify('大浪来袭 · 生命 −4')}
  }
  if(time-lastSave>2)save();
  if(!has('船锚'))L.moored=false;
  if(L.moored){L.offer+=dt;if(L.shop>time-dt)L.shop+=dt}
  else if(has('风帆'))L.offer-=dt*.75;
  for(const t of tiles)if(t.house==='收集网'&&time>=t.next){
-  t.next=time+10;bag[Math.floor(random()*4)]++;total++;refresh();
+  t.next=time+10;bag[Math.floor(random()*3)]++;total++;refresh();
  }
  if(time>=L.offer){
-  L.spot=Math.floor(random()*2);L.offer=time+35;
+  L.offer=time+35;
   L.shop=time+14;L.bottle=1;
-  if(time>2)notify('发现商船与漂流瓶 · 打开航海',3);
+  if(time>2&&!driving&&!ashore())notify('发现商船与漂流瓶 · 打开航海',3);
  }
  label(voyage,'航海',L.trip?'继续探索':time<L.shop?'商船来访':'探索钓鱼',true);
 }
@@ -467,11 +480,11 @@ function hub(){
  choice(L.sound?'关闭音乐音效':'开启音乐音效',()=>{L.sound=!L.sound;unlock();tone(588);hub()});
  if(L.trip)choice('继续探索',explore,true);
  else{
-  choice('靠岸 · '+places[L.spot],()=>startTrip(L.spot),true);
+  choice('海图与航向',chart,true);choice('搜索沉船',()=>startTrip(1));
   choice('下潜找矿',()=>startTrip(2));
-  if(L.maps)choice('藏宝图 × '+L.maps,()=>{L.maps--;startTrip(3)},true);
+  
  }
- choice('海钓挑战',fishPage,true);
+ choice('鱼类图鉴',fishBook,true);
  choice('任务与成就',quests);
  if(L.bottle)choice('打开漂流瓶',()=>{
   L.bottle=0;L.maps++;
@@ -491,10 +504,11 @@ const plans={
 const has=name=>tiles.some(t=>t.house===name);
 function spots(){
  if(building==='地板')return sites();
- if(building==='二层平台')return tiles.filter(t=>!t.upper&&t.house!=='楼梯'&&around(t).some(p=>tile(p)?.house==='楼梯'||tile(p)?.upper));
- return tiles.filter(t=>!t.house);
+ if(building==='二层平台')return tiles.filter(t=>!t.helm&&!t.upper&&t.house!=='楼梯'&&around(t).some(p=>tile(p)?.house==='楼梯'||tile(p)?.upper));
+ return tiles.filter(t=>!t.house&&!t.helm);
 }
 function workshop(){
+ if(ashore()||driving){notify('回到甲板再建造');info('回到甲板再建造');return}
  if(shark)return info('先击退鲨鱼');
  page('建造工坊','<p>选图纸，再点绿色加号。点击建筑可操作。</p>');
  for(const [name,[wood,plastic,leaf,ore,use]] of Object.entries(plans)){
@@ -525,12 +539,13 @@ function install(t){
 function inspect(t){
  page(t.house||'二层平台','<p>'+(t.house?plans[t.house][4]:'')+(t.upper?' · 二层花园':'')+'</p>');
  if(t.house==='小屋')choice('消耗 1 鱼 · 恢复 30 生命',()=>{
-  if(!bag[3])return info('缺少鲜鱼');
-  bag[3]--;stats[0]=Math.min(100,stats[0]+30);info('生命 '+Math.ceil(stats[0]));
+  if(!spendFish(1))return info("缺少非闪光鲜鱼");
+  stats[0]=Math.min(100,stats[0]+30);info('生命 '+Math.ceil(stats[0]));
  });
  if(t.house==='船锚')choice(L.moored?'起锚':'抛锚',()=>{L.moored=!L.moored;inspect(t)});
  if(t.house==='储物箱')names.forEach((v,i)=>{
-  choice('存 '+v,()=>{if(bag[i]){bag[i]--;t.store[i]++;inspect(t)}});
+  if(i===3&&!t.store[i])return;
+  if(i!==3)choice('存 '+v,()=>{if(bag[i]){bag[i]--;t.store[i]++;inspect(t)}});
   choice('取 '+v+' × '+t.store[i],()=>{if(t.store[i]){bag[i]++;t.store[i]--;inspect(t)}});
  });
  if(t.house==='收集网')info('距离下一件物资 '+Math.ceil(t.next-time)+' 秒');
@@ -563,7 +578,7 @@ function trade(){
  page('海上集市','<p>商船将在 '+Math.ceil(L.shop-time)+' 秒航行时间后离开。</p>');
  function swap(name,check,change){choice(name,()=>{if(!check())return info('物资不足');change();info('交易完成')})}
  swap('卖 1 珊瑚 → 5 金',()=>L.coral,()=>{L.coral--;L.gold+=5});
- swap('卖 2 鱼 → 3 金',()=>bag[3]>=2,()=>{bag[3]-=2;L.gold+=3});
+ swap('卖 2 鱼 → 3 金',()=>spendFish(2),()=>{L.gold+=3});
  swap('买 4 木 · 3 金',()=>L.gold>=3,()=>{L.gold-=3;bag[0]+=4});
  swap('买 2 矿 · 4 金',()=>L.gold>=4,()=>{L.gold-=4;L.ore+=2});
  swap('补给餐 · 4 金',()=>L.gold>=4,()=>{L.gold-=4;stats[1]=stats[2]=100});
@@ -582,7 +597,7 @@ function quests(){
 }
 // 每次探索生成独立地图。资源即时装袋，步数用尽自动返程。
 function startTrip(kind){
- if(time<L.tripAt){if(kind===3)L.maps++;return info("再航行 "+Math.ceil(L.tripAt-time)+" 秒") }
+ if(time<L.tripAt){return info("再航行 "+Math.ceil(L.tripAt-time)+" 秒") }
  const pool=[['椰子','木材','泉水','矿石'],['废铁','金箱','塑料','鱼干'],['珊瑚','矿石','水母','气泡'],['金箱','矿石','珊瑚','椰子']][kind];
  const cells=Array.from({length:25},()=>random()<.2?'空地':pool[Math.floor(random()*4)]);
  cells[12]='空地';cells[2]='宝箱';cells[7]=pool[0];
@@ -613,35 +628,105 @@ function explore(){
 function returnTrip(){
  L.visits++;L.trip=null;L.tripAt=time+12;hub();info('物资已入袋 · 航行 12 秒后可再次出发');
 }
-function fishPage(){
- if(time<(L.recast||0))return info('再航行 '+Math.ceil(L.recast-time)+' 秒可抛竿');
- const center=.22+random()*.56,start=performance.now();
- page('海钓挑战','<canvas id="pond" width="600" height="140" style="position:static;height:86px;border-radius:12px"></canvas><p>浮标进入绿色区域时收线，越靠近中心鱼越稀有。</p><div id="track"><div style="left:'+(center*100-15)+'%;width:30%"></div><b id="float"></b></div>');
- const mark=$('float');
- const pos=()=>.5+.49*sin((performance.now()-start)*.0032);
- const pen=$('pond').getContext('2d');
- function animate(){
-  if(!mark.isConnected||$('port').hidden)return;
-  const v=pos(),x=260+v*110,y=86+sin(performance.now()/165)*7;
-  mark.style.left=v*98+'%';
-  pen.fillStyle='#0e89a7';pen.fillRect(0,0,600,140);
-  pen.lineWidth=7;pen.strokeStyle='#fec768';pen.beginPath();pen.moveTo(0,130);pen.quadraticCurveTo(100,8,178,26+v*10);pen.stroke();
-  pen.strokeStyle='white';pen.lineWidth=2;pen.lineTo(x,y);pen.stroke();
-  pen.beginPath();pen.ellipse(x,y+6,34,5,0,0,PI*2);pen.stroke();
-  pen.fillStyle='#fd6746';pen.beginPath();pen.arc(x,y,11,0,PI*2);pen.fill();
-  pen.beginPath();pen.ellipse(85+435*v,116,32,10,0,0,PI*2);pen.fillStyle='#075775';pen.fill();
-  requestAnimationFrame(animate);
- }
- animate();
- choice('收线',()=>{
-  const delta=Math.abs(pos()-center);L.recast=time+5;hub();
-  if(delta>.15)return info('鱼跑了！航行 5 秒后再试');
-  const rank=delta<.035?2:delta<.08?1:0;
-  const bonus=spear&&L.weapon==='鱼叉'?1:0;L.catches++;bag[3]+=rank+1+bonus;tone(845,.32);L.gold+=rank*2;if(rank===2)L.rare++;
-  info(['沙丁鱼','蓝鳍鲔','黄金鲷'][rank]+' · 鲜鱼 +'+(rank+1+bonus)+' 金 +'+rank*2);
- },true);
- choice('返回日志',hub);
+// 0–9 是原色，10–19 是独立闪光外观。库存、历史捕获和烤架分别保存。
+const species=['沙丁鱼','鲫鱼','鲈鱼','鲷鱼','金枪鱼','河豚','旗鱼','灯笼鱼','皇带鱼','黄金龙鱼'];
+const grades=['普通','优秀','稀有','史诗','传说'];
+const fishColors=[0x9cbdd8,0xdb9258,0x6da56c,0xfc7867,0x2055ae,0xffae29,0x2a91db,0x8446b2,0xff4358,0xffcc24];
+const lengths=[.22,.19,.27,.23,.31,.16,.35,.19,.48,.32],heights=[.072,.14,.1,.14,.119,.16,.1,.145,.063,.13];
+const tier=id=>Math.floor(id%10/2);
+const titleOf=id=>id<0?'旧存鲜鱼':(id>=10?'闪光·':'')+species[id%10];
+const food=id=>id<0?[50,0]:[[15,2],[25,3],[40,5],[60,8],[90,12]][tier(id)];
+const duration=id=>[1,2,3,5,8][tier(id)];
+function rollFish(r=random(),side=random(),spark=random()){
+ const grade=r<.642?0:r<.892?1:r<.972?2:r<.992?3:4;
+ return grade*2+(side<.5?0:1)+(spark<.02?10:0);
 }
+L.fishBag=Array(20).fill(0);L.seen=Array(20).fill(0);L.meal=-1;
+const bookKey='raft-fish-collection';
+function readBook(){
+ try{
+  const old=JSON.parse(localStorage.getItem(bookKey));
+  if(old?.length===20)L.seen=L.seen.map((n,i)=>Math.max(n,old[i]));
+ }catch{}
+}
+const legacyFish=()=>bag[3]-L.fishBag.reduce((a,b)=>a+b,0);
+// 交易和疗伤优先消耗旧库存，永不自动消耗闪光鱼。
+function spendFish(n){
+ if(legacyFish()+L.fishBag.slice(0,10).reduce((a,b)=>a+b,0)<n)return false;
+ while(n--){
+  if(!legacyFish())L.fishBag[L.fishBag.findIndex(v=>v>0)]--;
+  bag[3]--;
+ }
+ return true;
+}
+function cookMenu(){
+ page('选择烹饪的鱼','<p>每次烤 1 条，闪光鱼需要再次确认。</p>');
+ if(!bag[3])info('点选海里的鱼，再长按抛钩。');
+ for(let id=-1;id<20;id++){
+  const count=id<0?legacyFish():L.fishBag[id];if(!count)continue;
+  const [f,d]=food(id);
+  const cook=()=>{
+   if(id>=0)L.fishBag[id]--;
+   bag[3]--;L.meal=id;machines[1].done=time+4;leave();notify('正在烤 '+titleOf(id));
+  };
+  choice(titleOf(id)+' × '+count+' ｜ 饱食 +'+f+' 水分 +'+d,()=>{
+   if(id<10)return cook();
+   page('烹饪 '+titleOf(id)+'？','<p>将消耗一条闪光鱼，图鉴记录仍会保留。</p>');
+   choice('返回',cookMenu);choice('确认烹饪',cook,true);
+  },id>=10);
+ }
+ choice('鱼类图鉴',fishBook);
+}
+function fishBook(){
+ page('鱼类图鉴 · '+L.seen.filter(Boolean).length+'/20','<p>点鱼选中，再按住抛钩直到进度满。闪光概率 2%。</p>');
+ choice('返回航海',hub);
+ choice('继续捕鱼',leave,true);
+ for(let j=0;j<10;j++)for(const id of [j,j+10]){
+  const n=L.seen[id],card=document.createElement('div');
+  card.className='record'+(n?' known':'');
+  const pic=document.createElement('canvas');pic.width=200;pic.height=66;
+  const pen=pic.getContext('2d'),x=lengths[j]*130,y=heights[j]*136;
+  pen.translate(106,34);pen.fillStyle=n?(id>=10?'#5ef9da':'#'+fishColors[j].toString(16).padStart(6,'0')):'#0b2132';
+  pen.beginPath();pen.ellipse(0,0,x,y,0,0,PI*2);pen.fill();
+  pen.beginPath();pen.moveTo(-x*.6,0);pen.lineTo(-x-19,-15);pen.lineTo(-x-19,15);pen.fill();
+  if(j===6)pen.fillRect(x-2,-2,28,3);
+  if(n){pen.fillStyle='#112d40';pen.beginPath();pen.arc(x*.62,-3,3,0,PI*2);pen.fill()}
+  const label=document.createElement('div');
+  label.textContent=(id>=10?'✦ ':'')+(n?species[j]+' · '+grades[tier(id)]+' × '+n:'？？？');
+  card.append(pic,label);$('choices').append(card);
+ }
+}
+let holding=null,selected=null;
+function cancelHold(escape=false){
+ if(holding&&escape){
+  const i=items.indexOf(holding.q);if(i>=0)items.splice(i,1);
+  notify('鱼跑了，再试一次');
+ }
+ holding=null;$('reel').hidden=true;$('cast').textContent=selected?'长按':'抛钩';
+}
+function reel(){
+ if(!holding)return;
+ const {q,start}=holding,k=Math.min(1,(performance.now()-start)/(1000*duration(q.id)));
+ $('lineFill').style.width=k*100+'%';
+ if(k>=1){
+  cancelHold();hook={...player,q,back:false,range:dist(q,player)};
+ }
+}
+function landFish(q){
+ const id=q.id,n=spear&&L.weapon==='鱼叉'?2:1;
+ L.catches++;if(tier(id)>=2)L.rare++;
+ L.seen[id]+=n;L.fishBag[id]+=n;bag[3]+=n;
+ try{localStorage.setItem(bookKey,JSON.stringify(L.seen))}catch{}
+ notify(titleOf(id)+' × '+n,2.6);save();
+}
+$('cast').oncontextmenu=e=>e.preventDefault();
+$('cast').onpointerdown=e=>{
+ if(paused||rotating||hook||holding||driving||ashore())return;
+ $('cast').setPointerCapture(e.pointerId);
+ pick(cx,cy,true,e.pointerId);
+};
+$('cast').onpointerup=e=>{if(holding?.id===e.pointerId){reel();if(holding)cancelHold(true)}};
+$('cast').onpointercancel=()=>cancelHold(true);
 // 全屏和锁定方向均可能被浏览器拒绝。以实际视口决定是否暂停，
  // 不改动原有暂停、存档、探索菜单的状态。
 const mobile=navigator.maxTouchPoints>0||matchMedia('(pointer:coarse)').matches;
@@ -692,7 +777,7 @@ const add=(a,b,k=1)=>[a[0]+b[0]*k,a[1]+b[1]*k,a[2]+b[2]*k];
 const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
 const xyz=(p,z=0)=>[p.x,p.y,z];
 function camera(){
- eye=xyz(player,.97+.012*sin(time*2)+(walking?.025*sin(time*12):0));
+ eye=xyz(player,ground(player)+(driving?1.42:.97)+.012*sin(time*2)+(walking?.025*sin(time*12):0));
  right=[cos(yaw),sin(yaw),0];
  forward=[sin(yaw)*cos(pitch),-cos(yaw)*cos(pitch),-sin(pitch)];
  up=[sin(yaw)*sin(pitch),-cos(yaw)*sin(pitch),cos(pitch)];
@@ -706,27 +791,205 @@ function direction(t){
  const a=Math.atan2(t.x-player.x,player.y-t.y)-yaw;
  return cos(a)>.75?'前方':cos(a)<-.75?'后方':sin(a)>0?'右侧':'左侧';
 }
-function landmark(){
- return {x:2.6,y:Math.min(...tiles.map(t=>t.y))-13};
+// 海图单位为一格两米。木筏保留局部坐标，岛屿按世界坐标存档。
+let seaMap,helm,driving=false,shore=null,bridge=null,nearestNode=null;
+const islandNames=['椰湾岛','密林岛','赤岩矿岛','宝藏岛'];
+const nodeNames=['椰子树','岩石','矿脉','灌木','宝箱'];
+function newIsland(base,angle,scout=false){
+ let x,y;
+ for(let i=0;i<80;i++){
+  const a=angle+(random()-.5)*(i<10?1.25:6.28),r=scout?58+random()*45:150+random()*150;
+  x=base.x+sin(a)*r;y=base.y-cos(a)*r;
+  if(seaMap.islands.every(t=>hypot(t.x-x,t.y-y)>=150))break;
+  if(i===79)return;
+ }
+ const v=random(),type=v<.42?0:v<.7?1:v<.95?2:3;
+ const island={x,y,type,r:6+random()*4,peak:.6+random()*1.15,nodes:[]};
+ const mix=[[0,0,1,2,3,3],[0,0,0,3,3,1],[1,2,2,2,0,3],[4,4,4,0,2,3]][type];
+ const count=Math.round(island.r*2.1);
+ for(let i=0;i<count;i++){
+  const kind=i<5?i:mix[Math.floor(random()*mix.length)];
+  for(let j=0;j<48;j++){
+   const a=random()*2*PI,r=Math.sqrt(random())*(island.r-1);
+   const node={x:r*cos(a),y:r*sin(a),kind,scale:.72+random()*.55};
+   if(island.nodes.every(n=>dist(n,node)>1.32)){island.nodes.push(node);break}
+  }
+ }
+ seaMap.islands.push(island);
 }
-function clear(p){return tiles.every(t=>dist(p,t)>.97)}
+function setupSea(){
+ seaMap=L.seaMap??={x:0,y:0,bearing:0,islands:[],target:0};
+ if(!seaMap.islands.length)newIsland(seaMap,0);
+ helm=tiles.find(t=>t.helm);
+ if(!helm){
+  helm=tiles.filter(t=>!t.house&&!t.upper&&around(t).some(p=>!tile(p))&&shark?.t!==t)
+    .sort((a,b)=>a.y-b.y||a.x-b.x)[0];
+  if(!helm){
+   const first=tiles.reduce((a,b)=>a.y<b.y?a:b);
+   helm={x:first.x,y:first.y-1};tiles.push(helm);
+  }
+  helm.helm=true;
+ }
+ if(L.trip&&[0,3].includes(L.trip.kind)){if(L.trip.kind===3)L.maps++;L.trip=null}
+ findShore();
+ if(!tile(player)&&!walkable(player)){player.x=helm.x;player.y=helm.y}
+ if(seaMap.ashore&&!tile(player))yaw=seaMap.facing||0;
+ save();
+}
+const localIsland=t=>({x:t.x-seaMap.x,y:t.y-seaMap.y,src:t});
+const shoreHeight=(s,p)=>.025+s.src.peak*Math.max(0,1-dist(s,p)/s.src.r);
+const ashore=()=>!tile(player);
+function findShore(){
+ shore=bridge=null;
+ for(const t of seaMap.islands){
+  const s=localIsland(t);
+  if(tiles.some(p=>dist(p,s)<t.r+2.3)){
+   shore=s;
+   const from=tiles.reduce((a,b)=>dist(a,s)<dist(b,s)?a:b);
+   const d=dist(from,s),k=(d-t.r+.65)/d;
+   const to={x:from.x+(s.x-from.x)*k,y:from.y+(s.y-from.y)*k};
+   bridge={from,to};return;
+  }
+ }
+}
+function onBridge(p){
+ if(!bridge)return false;
+ const {from:a,to:b}=bridge,u=b.x-a.x,v=b.y-a.y;
+ const k=Math.max(0,Math.min(1,((p.x-a.x)*u+(p.y-a.y)*v)/(u*u+v*v||1)));
+ return hypot(p.x-a.x-k*u,p.y-a.y-k*v)<.43;
+}
+function walkable(p){return tile(p)||shore&&(dist(p,shore)<shore.src.r-.04||onBridge(p))}
+function ground(p){
+ if(!shore||tile(p))return 0;
+ if(dist(p,shore)<shore.src.r)return shoreHeight(shore,p);
+ return .03;
+}
+function bearing(p){return Math.atan2(p.x-player.x,player.y-p.y)}
+function haul(){
+ if(!nearestNode||!shore)return;
+ const t=nearestNode;nearestNode=null;
+ if(t.gone)return;
+ t.gone=true;
+ const rewards=['木板 +4 · 椰子补水 +12','矿石 +1','矿石 +4','叶子 +4','金币 +12 · 珊瑚 +2'];
+ switch(t.kind){
+  case 0:bag[0]+=4;stats[2]=Math.min(100,stats[2]+12);break;
+  case 1:L.ore++;break;
+  case 2:L.ore+=4;break;
+  case 3:bag[2]+=4;break;
+  case 4:L.gold+=12;L.coral+=2;break;
+ }
+ notify(rewards[t.kind]);tone(680);refresh();save();
+}
+function stopDrive(){
+ driving=false;resetInput();keys.clear();save();
+}
+$('use').onclick=()=>{
+ if(paused||rotating)return;
+ if(driving)return stopDrive();
+ if(nearestNode)return haul();
+ if(shark){notify('先驱赶鲨鱼再驾驶');return}
+ if(ashore()||dist(player,helm)>1.35||hook||holding)return;
+ resetInput();goal=null;building=false;driving=true;L.moored=false;
+ yaw=seaMap.bearing;pitch=.17;
+ notify('上推前进 · 下拉倒车 · 左右转向');
+};
+function pilot(x,y,dt){
+ walking=false;
+ seaMap.bearing+=x*dt*1.25;yaw=seaMap.bearing;
+ const step=-y*dt*(has('风帆')?7.2:5.8);
+ if(!step)return;
+ const dx=sin(yaw)*step,dy=-cos(yaw)*step;
+ // 逐格检查岸线，锁定靠岸时的位置，允许原路倒车。
+ for(const t of seaMap.islands){
+  const s=localIsland(t);
+  const gap=tiles.reduce((d,p)=>Math.min(d,dist(p,s)),Infinity);
+  if(gap>t.r+2.6)continue;
+  const next=tiles.reduce((d,p)=>Math.min(d,hypot(p.x+dx-s.x,p.y+dy-s.y)),Infinity);
+  if(next<t.r+.87&&next<gap){notify('已靠岸 · 停止驾驶后沿跳板步行上岛');return}
+ }
+ seaMap.x+=dx;seaMap.y+=dy;
+ // 偏离推荐航线并远离已知岛屿时，在前方发现新岛。
+ const last=seaMap.scout||{x:0,y:0};
+ if(dist(last,seaMap)>165&&seaMap.islands.every(t=>dist(t,seaMap)>185)){
+  const n=seaMap.islands.length;
+  newIsland(seaMap,yaw+(step<0?PI:0),true);
+  seaMap.scout={x:seaMap.x,y:seaMap.y};
+  if(n<seaMap.islands.length){seaMap.target=n;notify('发现新岛 · 海图已更新')}
+ }
+ for(const q of items){q.x-=dx;q.y-=dy}
+ findShore();
+}
+function bearingHint(p){
+ const diff=bearing(p)-yaw,deg=Math.round(Math.atan2(sin(diff),cos(diff))*180/PI);
+ return Math.abs(deg)<5?'直行':(deg>0?'右转':'左转')+Math.abs(deg)+'°';
+}
+function showRoute(){
+ const target=seaMap.islands[seaMap.target];
+ const pos=localIsland(target),angle=bearing(pos)-yaw;
+ const offset=Math.round(Math.atan2(sin(angle),cos(angle))*180/PI);
+ const guidance=Math.abs(offset)<=3?'直行':(offset>0?'右转':'左转')+Math.abs(offset)+'°';
+ return islandNames[target.type]+' '+Math.round(2*dist(helm,pos))+' 米 · '+guidance;
+}
+function navigation(){
+ let action='',line='';
+ nearestNode=null;
+ if(driving){
+  action='停止驾驶';line=shore?'已靠岸 · 停止驾驶后走上跳板':showRoute();
+ }else if(shore&&ashore()){
+  const t=shore.src,p={x:player.x-shore.x,y:player.y-shore.y};
+  if(!t.visited&&dist(player,shore)<t.r){
+   t.visited=true;L.visits++;
+   if(t===seaMap.islands[seaMap.islands.length-1])newIsland(t,seaMap.bearing);
+   seaMap.target=seaMap.islands.length-1;save();
+  }
+  const available=t.nodes.filter(n=>!n.gone);
+  nearestNode=available.filter(n=>dist(n,p)<1.65).sort((a,b)=>dist(a,p)-dist(b,p))[0];
+  if(nearestNode)action=(nearestNode.kind===0?'砍伐':'采集')+nodeNames[nearestNode.kind];
+  line=islandNames[t.type]+' · 剩余 '+available.length+' 处 · 返船 '+Math.ceil(2*dist(player,bridge.from))+'米 '+bearingHint(dist(player,bridge.to)>.46&&!onBridge(player)?bridge.to:bridge.from);
+ }else{
+  if(!building&&!hook&&!holding&&dist(player,helm)<=1.35)action='操控木筏';
+  if(shore)line='跳板 '+Math.ceil(2*dist(player,bridge.to))+'米 · '+bearingHint(dist(player,bridge.from)>.6?bridge.from:bridge.to)+' · 步行上岛';
+ }
+ if(action&&$('use').textContent!==action)$('use').textContent=action;
+ $('use').hidden=!action;
+ $('nav').hidden=!line;
+ if($('nav').textContent!==line)$('nav').textContent=line;
+ $('cast').hidden=driving||ashore();
+}
+function chart(){
+ page('海图 · '+seaMap.islands.length+' 座岛','<p>靠近舵轮，点操控木筏。左摇杆前进、倒车和转向。按航向提示靠岸，停船后从跳板走上沙滩。可倒车离岛。</p>');
+ seaMap.islands.forEach((t,i)=>choice((i+1)+' · '+islandNames[t.type]+' '+Math.round(dist(t,seaMap)*2)+'米 '+(t.visited?'剩 '+t.nodes.filter(n=>!n.gone).length+' 处':'未探索'),()=>{
+  seaMap.target=i;chart();info('目标已更新');
+ },i===seaMap.target));
+ if(L.maps)choice('使用藏宝图 · 标记宝藏岛',()=>{
+  const src=seaMap.islands[seaMap.islands.length-1];newIsland(src,seaMap.bearing);
+  if(src===seaMap.islands[seaMap.islands.length-1])return info('请先驶向其他海域');
+  L.maps--;seaMap.target=seaMap.islands.length-1;
+  const t=seaMap.islands[seaMap.islands.length-1];t.type=3;
+  t.nodes.slice(-3).forEach(n=>n.kind=4);chart();
+ });
+ choice('返回航海',hub);
+}
+
+function clear(p){return tiles.every(t=>dist(t,p)>.97)&&seaMap.islands.every(t=>dist(p,localIsland(t))>t.r+.3)}
 function spawn(kind){
  for(let n=0;n<40;n++){
   const angle=yaw+(random()-.5)*(n<4?2.2:6.28),d=2+random()*6;
   const q={x:player.x+sin(angle)*d,y:player.y-cos(angle)*d,kind,angle:random()*PI};
-  if(clear(q)&&items.every(p=>dist(q,p)>.91)){items.push(q);return}
+  if(clear(q)&&items.every(p=>dist(q,p)>.91)){if(kind===3)q.id=rollFish();items.push(q);return}
  }
 }
 function populate(){
  for(let i=0;i<5;i++){
   const q={x:player.x+(i-2)*1.35,y:player.y-2.5-(i%2)*.85,kind:[2,1,0,3,0][i],angle:.32};
-  if(clear(q))items.push(q);
+  if(q.kind===3)q.id=rollFish();if(clear(q))items.push(q);
  }
- for(let i=0;i<27;i++)spawn(i%4);
+ for(let i=0;i<14;i++)spawn(i%4);
 }
 let stick=null,walking=false;
 const fingers=new Map();
 function resetInput(){
+ selected=null;cancelHold();
  fingers.clear();stick=null;$('joy').firstChild.style.transform='';
 }
 canvas.onpointerdown=e=>{
@@ -746,7 +1009,7 @@ canvas.onpointermove=e=>{
   $('joy').firstChild.style.transform='translate('+22*dx/d+'px,'+22*dy/d+'px)';
  }else{
   yaw+=dx*3.8/w;pitch=Math.max(-.85,Math.min(1.53,pitch+dy*2.3/h));
-  f.x=e.clientX;f.y=e.clientY;
+  if(driving)seaMap.bearing=yaw;f.x=e.clientX;f.y=e.clientY;
  }
 };
 canvas.onpointercancel=resetInput;
@@ -756,8 +1019,8 @@ canvas.onpointerup=e=>{
  if(f.move){stick=null;$('joy').firstChild.style.transform=''}
  if(!f.drag)pick(e.clientX,e.clientY);
 };
-$('cast').onclick=()=>pick(cx,cy,true);
-function pick(x,y,assist=false){
+function pick(x,y,assist=false,pointerId){
+ if(driving||ashore())return;
  if(paused)return;
  camera();
  const nearest=(list,height,radius,pixels)=>{
@@ -775,12 +1038,14 @@ function pick(x,y,assist=false){
  }
  const obj=nearest(tiles.filter(t=>t.house||t.upper),.35,.34,20);
  if(obj&&!assist){inspect(obj);return}
- const q=nearest(items,-.06,.33,assist?Math.min(w,h)*.24:24);
- if(q&&!hook){hook={...player,q,back:false,range:dist(player,q)};tone(330);return}
- if(!assist&&nearest([landmark()],.6,2.7,26)){
-  if(L.trip)explore();else if(time<L.tripAt)notify('还需航行 '+Math.ceil(L.tripAt-time)+' 秒');else startTrip(L.spot);
-  return;
+ const q=assist&&items.includes(selected)?selected:nearest(items,-.06,.33,assist?Math.min(w,h)*.24:24);
+ if(holding)return;
+ selected=null;$('cast').textContent='抛钩';
+ if(q?.kind===3&&!hook){
+  if(!assist){selected=q;$('cast').textContent='长按';notify('已选中 · 长按右侧抛钩直到进度满');return}
+  holding={q,start:performance.now(),id:pointerId};$('reel').hidden=false;reel();return;
  }
+ if(q&&!hook){hook={...player,q,back:false,range:dist(player,q)};tone(330);return}
  const ray=add(add(forward,right,(x-cx)/focal),up,(cy-y)/focal);
  if(!assist&&ray[2]<0){
   const a=add(eye,ray,-eye[2]/ray[2]),t=tile({x:a[0],y:a[1]});
@@ -807,12 +1072,14 @@ function moveTo(p,target,step){
  return d<=step;
 }
 function update(dt){
- time+=dt;survive(dt);if(!ended)raid(dt);if(ended)return;
- tickWorld(dt);
+ time+=dt;survive(dt);if(!ended&&!shore&&!driving)raid(dt);else if(shore||driving)nextRaid+=dt;if(ended)return;
+ tickWorld(dt);reel();
  let dx=+ (keys.has('d')||keys.has('arrowright'))-(keys.has('a')||keys.has('arrowleft'));
  let dy=+ (keys.has('s')||keys.has('arrowdown'))-(keys.has('w')||keys.has('arrowup'));
  const p={...player};
  if(stick){dx=stick.dx;dy=stick.dy}
+ if(driving)pilot(Math.abs(dx)<.09?0:dx,dy,dt);
+ else{
  [dx,dy]=[dx*cos(yaw)-dy*sin(yaw),dx*sin(yaw)+dy*cos(yaw)];
  walking=!!(dx||dy||goal);
  if(dx||dy){goal=null;moveTo(p,{x:p.x+dx,y:p.y+dy},dt*1.65)}
@@ -820,17 +1087,19 @@ function update(dt){
   const target=waypoint(goal);
   if(moveTo(p,target,dt*1.65)&&target===goal)goal=null;
  }
- if(tile({x:p.x,y:player.y}))player.x=p.x;
- if(tile({x:player.x,y:p.y}))player.y=p.y;
+ if(walkable({x:p.x,y:player.y}))player.x=p.x;
+ if(walkable({x:player.x,y:p.y}))player.y=p.y;
+ }
+ navigation();
  for(const q of [...items]){
-  if(q===hook?.q)continue;
+  if(q===hook?.q||q===holding?.q)continue;
   q.x+=dt*(storm()?.48:.14);q.y+=dt*.035;
   if(!clear(q)||dist(q,player)>10){
-   items.splice(items.indexOf(q),1);
+   items.splice(items.indexOf(q),1);if(selected===q){selected=null;$('cast').textContent="抛钩"}
   }
  }
  // 补足稀缺资源，避免坏运气造成长时间断供。
- if(items.length<32){
+ if(!ashore()&&items.length<19){
   const counts=names.map((_,i)=>items.filter(q=>q.kind===i).length);
   spawn(counts.indexOf(Math.min(...counts)));
  }
@@ -839,11 +1108,13 @@ function update(dt){
   if(!hook.back){hook.back=true;hook.range=dist(player,hook.q)}
   else{
    const q=hook.q;items.splice(items.indexOf(q),1);
-   total++;bag[q.kind]++;tone(550+q.kind*73);refresh();notify(names[q.kind]+'  +1',1);
+   total++;if(q.kind===3)landFish(q);else{bag[q.kind]++;notify(names[q.kind]+'  +1',1)}tone(550+q.kind*73);refresh();
    hook=null;
   }
  }
- if(shark)$('tip').textContent=direction(shark.t)+' '+(shark.giant?'巨鲨':'鲨鱼')+(shark.eta>5?'逼近 · 弓箭可先射击':'啃咬 · '+Math.ceil(shark.eta)+' 秒')+(spear?' · 点武器攻击':' · 快制长矛');
+ if(driving&&time>until)$('tip').textContent=shore?'倒车离岸 · 松手停船':'上推前进 · 左右转向 · 下拉倒车';
+ else if(ashore()&&time>until)$('tip').textContent='走近资源采集 · 沿跳板返回';
+ else if(shark)$('tip').textContent=direction(shark.t)+' '+(shark.giant?'巨鲨':'鲨鱼')+(shark.eta>5?'逼近 · 弓箭可先射击':'啃咬 · '+Math.ceil(shark.eta)+' 秒')+(spear?' · 点武器攻击':' · 快制长矛');
  else if(building&&time>until)$('tip').textContent=building+' · 转动视角点绿色加号放置';
  else if(building)return;
  else if(time>until&&stats[2]<25) $('tip').textContent='快用净水器制水并饮用！';
@@ -914,7 +1185,7 @@ canvas.onwebglcontextrestored=()=>location.reload();
 const shared=`
 precision highp float;
 uniform vec3 eye,rt,fw,up;
-uniform vec2 zoom;
+uniform vec2 zoom,oceanOffset;
 uniform float tm,night,rain,bolt;
 `;
 function program(v,f){
@@ -926,7 +1197,7 @@ function program(v,f){
  }
  gl.bindAttribLocation(p,0,'pos');gl.bindAttribLocation(p,1,'rgb');gl.linkProgram(p);
  if(!gl.getProgramParameter(p,gl.LINK_STATUS))graphicsError(gl.getProgramInfoLog(p));
- const u={};for(const key of 'eye rt fw up zoom tm night rain bolt'.split(' '))u[key]=gl.getUniformLocation(p,key);
+ const u={};for(const key of 'eye rt fw up zoom oceanOffset tm night rain bolt'.split(' '))u[key]=gl.getUniformLocation(p,key);
  return {p,u};
 }
 const sky=program(`
@@ -956,7 +1227,7 @@ void main(){
   col+=night*step(.9985,hash(floor(d.xy*620.)))*1.8;
  }else{
   float t=(eye.z+.15)/max(.0001,-d.z);
-  vec2 p=eye.xy+d.xy*t;
+  vec2 p=eye.xy+d.xy*t+oceanOffset;
   float a=swell(p),k=(1.+rain)*.64;
   vec3 N=normalize(vec3(a-swell(p+vec2(.045,0.)),a-swell(p+vec2(0.,.045)),.33/k));
   vec3 ref=reflect(d,N);
@@ -975,8 +1246,8 @@ const mesh=program(`
 attribute vec3 pos,rgb;varying vec3 color;varying float z;
 void main(){
  vec3 r=pos-eye;float depth=dot(r,fw);
- gl_Position=vec4(dot(r,rt)*zoom.x,dot(r,up)*zoom.y,depth*1.0006-.045,depth);
- color=mix(rgb,vec3(.63,.84,.94),smoothstep(6.,48.,depth)*.75);
+ gl_Position=vec4(dot(r,rt)*zoom.x,dot(r,up)*zoom.y,depth*1.00010-.045,depth);
+ color=mix(rgb,vec3(.63,.84,.94),smoothstep(8.,225.,depth)*.62);
  z=pos.z;
 }`,`
 varying vec3 color;varying float z;
@@ -991,7 +1262,7 @@ gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW
 function bind({p,u}){
  gl.useProgram(p);
  for(const [key,v] of [['eye',eye],['rt',right],['fw',forward],['up',up]])gl.uniform3fv(u[key],v);
- gl.uniform2f(u.zoom,focal/cx,focal/cy);
+ gl.uniform2f(u.oceanOffset,seaMap.x,seaMap.y);gl.uniform2f(u.zoom,focal/cx,focal/cy);
  gl.uniform1f(u.tm,time);gl.uniform1f(u.night,Math.max(0,sin((time%60-31)*PI/29)));
  gl.uniform1f(u.rain,+storm());gl.uniform1f(u.bolt,+(time<flash));
 }
@@ -1052,12 +1323,14 @@ function deck(t){
  }
  for(const side of [-1,1])box3(P(side*.35,0,.006),.022,.996,.019,rope);
  switch(t.house){
-  case '小屋':
+  case '小屋':{
+   const start=size;
    for(let i=0;i<6;i++)for(const x of [-.39,.39])box3(P(x,0,.08+i*.16),.09,.84,.15,wood);
    box3(P(0,-.39,.45),.8,.08,.9,0xad5d35);
    for(const y of [-.47,.47])tri(P(-.53,y,.94),P(.53,y,.94),P(0,y,1.36),wood);
    for(const x of [-.54,.54])quad(P(x,-.5,.94),P(x,.5,.94),P(0,.5,1.38),P(0,-.5,1.38),0xc54732);
-   break;
+   for(let i=start+2;i<size;i+=6)data[i]*=1.30;
+   break;}
   case '风帆':
    rod(P(0,0,0),P(0,0,1.84),.042,wood);
    tri(P(0,0,1.8),P(.6,.06,.42),P(0,0,.32),0xfff2d0);
@@ -1080,25 +1353,62 @@ function deck(t){
   if(time>=t.ripe)blob(P(0,.08,z+.21),.17,.17,.16,t.crop==='西瓜'?0x40a547:0xe79030);
  }
 }
-function coast3(){
- const t=landmark(),P=(x,y,z)=>[t.x+x,t.y+y,z];
- if(L.spot===1){
-  box3(P(0,0,.12),4,1.6,.74,0x7f4426,.13);
-  for(let i=-2;i<=2;i++)blob(P(i*.72,.85+i*.09,.28),.12,.1,.12,dark);
-  rod(P(0,0,0),P(-.5,0,3.1),.09,wood);
-  tri(P(-.5,0,3),P(-.12,0,.92),P(1.55,0,1.15),0xffefd7);
-  tri(P(-.48,0,3),P(-1.48,0,2.84),P(-.42,0,2.6),0xdb4734);return;
+function wheel(){
+ const P=(x,z)=>[helm.x+x,helm.y-.31,z];
+ box3(P(0,.33),.115,.13,.66,0x7e4023);
+ for(let i=0;i<8;i++){
+  const a=i*PI/4,point=(t,r)=>P(r*cos(t),.72+r*sin(t));
+  rod(P(0,.72),point(a,.38),.021,wood);
+  rod(point(a,.3),point(a+PI/4,.3),.039,0x9c5422);
+  blob(point(a,.38),.037,.036,.036,0xe4ae4a,0,6);
  }
- blob(P(0,0,-.26),3.55,2.7,.82,0xf6d18d,0,18);
- blob(P(.2,-.25,.15),2.5,1.75,.7,0x7bb846);
- for(const x of [-2.2,1.97,2.36])blob(P(x,.46,.33),.54,.57,.42,0x8e9282);
- for(let i=0;i<4;i++){
-  const x=i*1.04-1.52,top=P(x*1.25,.28,2.1+sin(i*1.8)*.63);
-  rod(P(x,.2,.36),top,.134,0x905637,.076);
-  for(let j=0;j<9;j++){
-   const a=2*PI*j/9+i,b=add(top,[cos(a),sin(a),.42],.6),tip=add(top,[cos(a),sin(a),-.24-.23*cos(j)],1.22);
-   const r=[-.18*sin(a),.18*cos(a),0];
-   quad(top,add(b,r,-1),tip,add(b,r),j%2?0x4a9f33:0x83bf36);
+ rod([helm.x,helm.y-.4,.72],[helm.x,helm.y-.22,.72],.09,0xffba48);
+}
+function coast3(){
+ wheel();
+ if(bridge){
+  const m=bridge.from;
+  rod(xyz(m,0),xyz(m,2.65),.027,wood);
+  tri(xyz(m,2.65),xyz(m,2.22),[m.x+.58,m.y,2.47],0xf64732);
+  const {from:a,to:b}=bridge,d=dist(a,b),steps=Math.ceil(d*6);
+  for(let i=0;i<steps;i++){
+   const k=(i+.5)/steps;
+   box3([a.x+(b.x-a.x)*k,a.y+(b.y-a.y)*k,.018+.045*k],d/steps-.009,.9,.045,0xf7cf81,Math.atan2(b.y-a.y,b.x-a.x));
+  }
+ }
+ for(const t of seaMap.islands){
+  const s=localIsland(t);
+  if(dist(s,player)>355)continue;
+  const P=(a,k,z)=>[s.x+cos(a)*t.r*k,s.y+sin(a)*t.r*k,z];
+  for(let i=0;i<48;i++){
+   const a=2*PI*i/48,b=2*PI*(i+1)/48,k=.78;
+   const A=P(a,k,.025+t.peak*(1-k)),B=P(b,k,.025+t.peak*(1-k));
+   tri(xyz(s,t.peak+.025),A,B,t.type===2?0x95886a:i%2?0x87b94a:0x80ac46);
+   quad(A,P(a,1.02,-.035),P(b,1.02,-.035),B,0xffdf99);
+   quad(P(a,1.02,-.035),P(a,1.04,-.17),P(b,1.04,-.17),P(b,1.02,-.035),0xcd9456);
+  }
+  for(const n of t.nodes){
+   if(n.gone)continue;
+   const base={x:s.x+n.x,y:s.y+n.y};
+   const z=shoreHeight(s,base),p=(x,y,h)=>[base.x+x,base.y+y,z+h];
+   if(n.kind===0){
+    const top=p(.22,0,2.35*n.scale);
+    rod(p(0,0,-.14),top,.13,0x874624,.073);
+    for(let i=0;i<9;i++){
+     const a=i*2*PI/9,axis=[cos(a),sin(a),0],r=[-sin(a)*.2,cos(a)*.2,0];
+     const mid=add(add(top,axis,.52),[0,0,.25]),end=add(add(top,axis,1.2),[0,0,-.2-.25*sin(i)]);
+     quad(top,add(mid,r,-1),end,add(mid,r),i%2?0x358435:0x79bf37);
+    }
+    if(dist(s,player)<25)for(const i of [-1,1])blob(add(top,[.1*i,0,-.1]),.1,.1,.12,0xa57132);
+   }else if(n.kind===4){
+    box3(p(0,0,.26),.72,.52,.52,0xab5a28);
+    for(const i of [-1,1])box3(p(.24*i,0,.26),.063,.55,.55,0xffc53c);
+   }else if(n.kind===3){
+    for(let i=-1;i<=1;i++)blob(p(i*.22,0,.23),.29,.33,.38-i*i*.13,i?0x418b45:0x83cf38,0,6);
+   }else{
+    blob(p(0,0,.17),.55,.44,n.scale*.48,0x73828c,0,6);
+    if(n.kind===2)for(const i of [-1,0,1])rod(p(.15*i,0,.3),p(.27*i,0,.84-.2*i*i),.15,0x59e8de,.025,5);
+   }
   }
  }
 }
@@ -1108,7 +1418,20 @@ function loot(q,p){
   case 0:box3(p,.69,.235,.085,0xf4ab4d,a);for(let i of [-1,1])box3(at(0,.055*i,.044),.46,.012,.003,wood,a);break;
   case 1:rod(at(0,0,-.07),at(0,0,.23),.104,0xe6fcff);rod(at(0,0,.01),at(0,0,.13),.107,0x22aadb);rod(at(0,0,.22),at(0,0,.29),.068,0xff4a29);break;
   case 2:for(const i of [-1,1])quad(at(-.32,0,0),at(-.06,i*.165,.03),at(.31,0,.12),at(0,0,.11),i===1?0x9bda38:0x53b834);rod(at(-.34,0,0),at(.3,0,.12),.013,0xeafd85);break;
-  case 3:blob(p,.24,.082,.115,0xff8431,a);tri(at(-.16,0,0),at(-.34,0,.14),at(-.34,0,-.06),0xffb62b);for(const i of [-1,1])blob(at(.14,i*.055,.04),.023,.025,.025,dark);
+  case 3:{
+   const j=q.id%10,l=lengths[j],h=heights[j],rare=q.id>=10;
+   const color=rare?0x61ffde:fishColors[j];
+   blob(p,l,h*.8,h,color,a);
+   tri(at(-l*.72,0,0),at(-l-.1,0,.14),at(-l-.1,0,-.06),rare?0xff65be:0xffb62b);
+   for(const i of [-1,1])blob(at(l*.59,i*h*.59,h*.31),.019,.02,.019,dark);
+   if(j===6)rod(at(l*.9,0,0),at(l+.21,0,.03),.021,metal,.002);
+   if(j===7)blob(at(.13,0,.18),.048,.048,.048,0xffed55);
+   if(rare||q===selected)for(let i=0;i<5;i++){
+    const t=time*3+i*1.257,b=at(.29*cos(t),.29*sin(t),.19+.09*sin(t*3));
+    const r=.04+.019*sin(t*4);
+    for(const dir of [right,up])rod(add(b,dir,-r),add(b,dir,r),.01,rare?0xfff285:0xffffff);
+   }
+  }
  }
 }
 function shark3(){
@@ -1191,11 +1514,11 @@ function draw(){
   const a=add(eye,[sin(i*17)*3,cos(i*7)*3,2-(time*5+i*.71)%3]);
   rod(a,add(a,[.03,0,-.16]),.003,0xc6f2ff,.001,3);
  }
- flush();gl.clear(gl.DEPTH_BUFFER_BIT);hands();flush();
+ flush();gl.clear(gl.DEPTH_BUFFER_BIT);if(!driving)hands();flush();
 }
 
-restore();syncScreen();populate();
-notify('左侧移动 · 右侧滑动转向 · 点漂浮物抛钩',7);
+restore();readBook();setupSea();syncScreen();if(!ashore())populate();
+notify('向左前方舵轮靠近 · 点鱼后长按抛钩',7);
 let last=performance.now(),lastFrame=-1,frameWidth,frameHeight;
 function loop(now){
  const dt=Math.max(0,Math.min(.1,(now-last)/1000));last=now;
