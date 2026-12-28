@@ -49,6 +49,24 @@ header>section:last-child{white-space:nowrap}
  #hud{margin-top:4px}.meter span{width:50px}
 }
 @media(max-width:360px){#bag .chip{padding:5px 4px}#bag i{width:24px}#tools button{padding:3px}#tip{font-size:11px}}
+#port{position:fixed;inset:0;background:#052f49aa;pointer-events:auto;display:grid;place-items:center;z-index:2}
+#panel{background:#fff5db;border:3px solid #11374b;border-radius:22px;width:min(430px,96vw);max-height:94dvh;overflow:auto;touch-action:pan-y;padding:12px;font-size:14px}
+#panel *{touch-action:pan-y}
+#panel header{position:sticky;top:-12px;background:#fff5db;padding:6px 0;z-index:1}
+#panel button{padding:8px;font-size:14px;min-height:42px;box-shadow:0 2px #1234}
+#panel .gold,#voyage{background:#ffca65}
+#choices{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+#note{color:#006552;min-height:22px;margin:8px 0}
+#chart{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;grid-column:1/-1}
+#chart button{background:#198aa9;color:white;height:clamp(42px,7vh,62px);border-width:1px}
+#chart .lit{background:#91daca;color:#123}
+#chart .here{background:#ffc059;color:#123}
+#track{height:24px;border-radius:12px;background:#134358;position:relative;margin:20px 0}
+#track div,#track b{position:absolute;height:100%;border-radius:10px;background:#53dba0}
+#track b{background:#ffbc43;width:7px}
+#tools{gap:4px}
+@media(max-width:520px){#tools button{font-size:12px;padding:5px 3px;min-width:17vw}#tools span{font-size:10px}#bag .chip{padding:4px 6px}#bag i{width:23px}}
+@media(max-width:350px){#tools button{font-size:11px;padding:4px 2px}#tools span{font-size:9px}}
 </style>
 <canvas id="sea"></canvas>
 <main>
@@ -57,6 +75,7 @@ header>section:last-child{white-space:nowrap}
 <div id="hud"></div>
 <section id="tools"></section><footer><div id="tip"></div></footer>
 <div id="veil" hidden><article><h2 id="title"></h2><p id="summary"></p><button id="resume">继续航行</button></article></div>
+<div id="port" hidden><div id="panel"><header><b id="heading"></b><button id="close">回木筏</button></header><div id="stock"></div><div id="content"></div><div id="note"></div><div id="choices"></div></div></div>
 </main>
 <script>
 'use strict';
@@ -71,17 +90,18 @@ const tile=p=>tiles.find(t=>Math.round(p.x)==t.x&&Math.round(p.y)==t.y);
 function notify(msg,duration=2){$('tip').textContent=msg;until=time+duration}
 function refresh(){bag.forEach((v,i)=>$('count'+i).textContent=v)}
 function pause(stop=true){
+ if(!$('port').hidden)return;
  paused=stop;keys.clear();$('veil').hidden=!stop;
  $('title').textContent='航行暂停';$('summary').textContent='打捞 '+total+' 件 · 击退 '+hits+' 次 · '+score()+' 分';
 }
-const dayLength=60,deadline=dayLength*3;
-const day=()=>Math.min(3,1+Math.floor(time/dayLength));
-const interval=()=>32-time/18;
+const dayLength=60;
+const day=()=>1+Math.floor(time/dayLength);
+const interval=()=>Math.max(19,32-time/22);
 let total=0;
 function score(){return Math.floor(time)+total*5+hits*30+tiles.length*10}
 $('pause').onclick=()=>pause();
 $('resume').onclick=()=>ended?location.reload():pause(false);
-onblur=()=>{if(!ended)pause()};
+onblur=()=>{if(!ended){save();if(!$('port').hidden)leave();pause()}};
 onkeydown=e=>{
  const k=e.key.toLowerCase();
  if(k===" "&&!paused&&spear){e.preventDefault();strike()}
@@ -216,8 +236,7 @@ function threat(){
  });
 }
 function display(){
- const remaining=Math.max(0,Math.ceil(deadline-time));
- const text='第 '+day()+'/3 天 · '+Math.floor(remaining/60)+':'+String(remaining%60).padStart(2,'0');
+ const text='第 '+day()+' 天 · '+(time%60<37?'白昼':'夜晚');
  if($('day').textContent!==text)$('day').textContent=text;
  label(buildBtn,building?'取消':'扩建','2 木板',building);
  label(spearBtn,spear?'刺击':'制长矛',spear?(shark?'剩 '+shark.hp+' 击':'已装备'):'3木 1叶',spear&&shark&&shark.eta<=5);
@@ -232,15 +251,162 @@ function display(){
  }
 }
 function finish(msg){
- ended=true;pause();$('title').textContent=msg;$('resume').textContent='重新出海';
+ ended=true;save();pause();$('title').textContent=msg;$('resume').textContent='重新出海';
 }
 function survive(dt){
- dt*=1+time/900;
+ dt*=1+Math.min(.55,time/900);
  stats[1]=Math.max(0,stats[1]-dt*.88);
  stats[2]=Math.max(0,stats[2]-dt*1.12);
  if(!stats[1]||!stats[2])stats[0]=Math.max(0,stats[0]-dt*4);
  display();
  if(!stats[0])finish('体力耗尽');
+}
+const logbook={ore:0,coral:0,gold:0,maps:0,visits:0,catches:0,rare:0,quest:0,
+ offer:0,taskDay:0,shop:0,trip:null,fish:null,tripAt:0,spot:0,bottle:0,mission:null};
+const L=logbook;
+const voyage=action(()=>hub());
+voyage.id='voyage';
+let lastSave=0,saveOK=true;
+const saveKey='drift-log-v2';
+// 只保存数据。重载时恢复鲨鱼与地板的引用，不保存 DOM 和指针状态。
+function save(){
+ try{
+  if(ended){localStorage.removeItem(saveKey);return}
+  localStorage.setItem(saveKey,JSON.stringify({time,total,hits,spear,nextRaid,shark,bag,tiles,stats,player,L,
+    machines:machines.map(m=>({built:m.built,done:m.done}))}));
+  lastSave=time;
+ }catch{saveOK=false}
+}
+function restore(){
+ try{
+  const d=JSON.parse(localStorage.getItem(saveKey));
+  if(!d?.tiles?.length)return;
+  ({time,total,hits,spear,nextRaid,shark}=d);
+  for(const [arr,values] of [[tiles,d.tiles],[stats,d.stats],[bag,d.bag]])arr.splice(0,arr.length,...values);
+  Object.assign(player,d.player);Object.assign(L,d.L);
+  d.machines.forEach((m,i)=>Object.assign(machines[i],m));
+  if(shark)shark.t=tile(shark.t);
+  refresh();pause();$('title').textContent='欢迎回来 · 第 '+day()+' 天';
+ }catch{saveOK=false}
+}
+function tickWorld(dt){
+ if(time-lastSave>2)save();
+ if(time>=L.offer){
+  L.spot=Math.floor(random()*2);L.offer=time+35;
+  L.shop=time+14;L.bottle=1;
+  notify('发现商船与漂流瓶 · 打开航海',3);
+ }
+ label(voyage,'航海',L.trip?'继续探索':time<L.shop?'商船来访':'探索钓鱼',true);
+}
+function stock(){
+ $('stock').textContent='木 '+bag[0]+' · 塑 '+bag[1]+' · 叶 '+bag[2]+' · 鱼 '+bag[3]+' ｜ 矿 '+L.ore+' · 珊瑚 '+L.coral+' · 金 '+L.gold;
+}
+function page(title,info=''){
+ paused=true;keys.clear();$('port').hidden=false;
+ $('heading').textContent=title;$('content').innerHTML=info;$('choices').replaceChildren();
+ $('note').textContent=saveOK?'':'浏览器禁止本地存档';stock();
+ $('panel').scrollTop=0;
+}
+function choice(name,fn,hot=false,parent=$('choices')){
+ const btn=document.createElement('button');btn.textContent=name;
+ if(hot)btn.className='gold';
+ parent.append(btn);btn.onclick=()=>{fn();refresh();stock();save()};
+ return btn;
+}
+function leave(){
+ $('port').hidden=true;paused=false;refresh();display();save();resize();
+}
+$('close').onclick=leave;
+function info(msg){$('note').textContent=msg}
+const places=['椰湾岛','沉船遗址','珊瑚深潜','藏宝海湾'];
+function hub(){
+ page('航海日志','<p>第 '+day()+' 天 · '+score()+' 分 · 打捞 '+total+' 件</p>');
+ if(L.trip)choice('继续探索',explore,true);
+ else{
+  choice('靠岸 · '+places[L.spot],()=>startTrip(L.spot),true);
+  choice('下潜找矿',()=>startTrip(2));
+  if(L.maps)choice('藏宝图 × '+L.maps,()=>{L.maps--;startTrip(3)},true);
+ }
+ choice('海钓挑战',fishPage,true);
+ choice('任务与成就',quests);
+ if(L.bottle)choice('打开漂流瓶',()=>{
+  L.bottle=0;L.maps++;
+  if(!L.mission)L.mission=random()<.5?{name:'出海探索',key:'visits',need:L.visits+1}:{name:'钓两条鱼',key:'catches',need:L.catches+2};
+  quests();info('获得藏宝图，请查看委托');
+ });
+ if(time<L.shop)choice('商船交易',trade);
+ info('当前海域还停留 '+Math.ceil(L.offer-time)+' 秒 · 菜单内暂停生存计时');
+}
+function trade(){
+ page('海上集市','<p>商船将在 '+Math.ceil(L.shop-time)+' 秒航行时间后离开。</p>');
+ function swap(name,check,change){choice(name,()=>{if(!check())return info('物资不足');change();info('交易完成')})}
+ swap('卖 1 珊瑚 → 5 金',()=>L.coral,()=>{L.coral--;L.gold+=5});
+ swap('卖 2 鱼 → 3 金',()=>bag[3]>=2,()=>{bag[3]-=2;L.gold+=3});
+ swap('买 4 木 · 3 金',()=>L.gold>=3,()=>{L.gold-=3;bag[0]+=4});
+ swap('买 2 矿 · 4 金',()=>L.gold>=4,()=>{L.gold-=4;L.ore+=2});
+ swap('补给餐 · 4 金',()=>L.gold>=4,()=>{L.gold-=4;stats[1]=stats[2]=100});
+ choice('返回日志',hub);
+}
+function quests(){
+ const achievements=[['打捞达人',total>=30],['海岛客',L.visits>=3],['金鳞猎手',L.rare],['守护者',hits>=3],['老船长',day()>=5]];
+ page('任务与成就','<p>'+achievements.map(([n,ok])=>(ok?'★ ':'☆ ')+n).join('　')+'</p>');
+ const m=L.mission;
+ if(m)choice(m.name+' · 领 6 金',()=>{if(L[m.key]<m.need)return info('还差 '+(m.need-L[m.key])+' 次');L.gold+=6;L.mission=null;quests()});
+ choice(L.taskDay===day()?'今日已交付':'每日交 3 木 · 5 金',()=>{
+  if(L.taskDay===day()||bag[0]<3)return info('每天一次，需要 3 块木板');
+  bag[0]-=3;L.taskDay=day();L.gold+=5;quests();
+ });
+ choice('返回日志',hub);
+}
+// 每次探索生成独立地图。资源即时装袋，步数用尽自动返程。
+function startTrip(kind){
+ if(time<L.tripAt){if(kind===3)L.maps++;return info("再航行 "+Math.ceil(L.tripAt-time)+" 秒") }
+ const pool=[['椰子','木材','泉水','矿石'],['废铁','金箱','塑料','鱼干'],['珊瑚','矿石','水母','气泡'],['金箱','矿石','珊瑚','椰子']][kind];
+ const cells=Array.from({length:25},()=>random()<.2?'空地':pool[Math.floor(random()*4)]);
+ cells[12]='空地';cells[2]='宝箱';cells[7]=pool[0];
+ L.trip={kind,cells,pos:12,left:kind===2?8:10};explore();
+}
+function explore(){
+ const t=L.trip;
+ page(places[t.kind],'<p>点相邻格移动 · '+(t.kind===2?'氧气':'步数')+' '+t.left+'</p>');
+ const grid=document.createElement('div');grid.id='chart';$('choices').append(grid);
+ const distance=i=>Math.abs(i%5-t.pos%5)+Math.abs(Math.floor(i/5)-Math.floor(t.pos/5));
+ t.cells.forEach((v,i)=>{
+  const d=distance(i);
+  const btn=choice(!d?'船长':d<=1?v:'？',()=>{
+   if(d!==1)return info('每次只走上下左右一格');
+   t.pos=i;t.left--;t.cells[i]='空地';
+   const add=(k,n)=>stats[k]=Math.min(100,stats[k]+n);
+   const loot={'椰子':()=>add(1,20),'泉水':()=>add(2,30),'木材':()=>bag[0]+=3,'塑料':()=>bag[1]+=3,
+    '鱼干':()=>bag[3]+=2,'矿石':()=>L.ore++,'废铁':()=>L.ore+=2,'珊瑚':()=>L.coral++,
+    '水母':()=>{t.left-=2},'气泡':()=>t.left+=3,'金箱':()=>L.gold+=3,'宝箱':()=>{L.gold+=5;L.ore+=2}};
+   loot[v]?.();
+   if(t.left<=0)return returnTrip();
+   explore();info(v==='水母'?'水母蜇伤，额外消耗 2 氧气':'抵达 · '+v);
+  },false,grid);
+  btn.className=!d?'here':d===1?'lit':'';
+ });
+ choice('结束探索',returnTrip);choice('返回日志',hub);
+}
+function returnTrip(){
+ L.visits++;L.trip=null;L.tripAt=time+12;hub();info('物资已入袋 · 航行 12 秒后可再次出发');
+}
+function fishPage(){
+ if(time<(L.recast||0))return info('再航行 '+Math.ceil(L.recast-time)+' 秒可抛竿');
+ const center=.22+random()*.56,start=performance.now();
+ page('海钓挑战','<p>浮标进入绿色区域时收线，越靠近中心鱼越稀有。</p><div id="track"><div style="left:'+(center*100-15)+'%;width:30%"></div><b id="float"></b></div>');
+ const mark=$('float');
+ const pos=()=>.5+.49*sin((performance.now()-start)*.0032);
+ function animate(){if(mark.isConnected&&!$('port').hidden){mark.style.left=pos()*98+'%';requestAnimationFrame(animate)}}
+ animate();
+ choice('收线',()=>{
+  const delta=Math.abs(pos()-center);L.recast=time+5;hub();
+  if(delta>.15)return info('鱼跑了！航行 5 秒后再试');
+  const rank=delta<.035?2:delta<.08?1:0;
+  L.catches++;bag[3]+=rank+1;L.gold+=rank*2;if(rank===2)L.rare++;
+  info(['沙丁鱼','蓝鳍鲔','黄金鲷'][rank]+' · 鲜鱼 +'+(rank+1)+' 金 +'+rank*2);
+ },true);
+ choice('返回日志',hub);
 }
 display();onresize=resize;
 function spawn(kind){
@@ -289,7 +455,7 @@ function moveTo(p,target,step){
 }
 function update(dt){
  time+=dt;survive(dt);if(!ended)raid(dt);if(ended)return;
- if(time>=deadline){finish('生存三天 · 获救！');return}
+ tickWorld(dt);
  let dx=+ (keys.has('d')||keys.has('arrowright'))-(keys.has('a')||keys.has('arrowleft'));
  let dy=+ (keys.has('s')||keys.has('arrowdown'))-(keys.has('w')||keys.has('arrowup'));
  const p={...player};
@@ -377,7 +543,7 @@ function drawBadge(ctx,i){
  const old=c;
  try{c=ctx;icon(i)}finally{c=old}
 }
-resize();populate();
+restore();resize();populate();
 const waves=Array.from({length:320},()=>[random(),random(),random()*6]);
 function water(){
  const grad=c.createLinearGradient(0,h,w,0);
@@ -440,7 +606,7 @@ function draw(){
  if(hook){c.lineWidth=.055;oval(hook.x,hook.y,.105,.105,null,'white')}
  threat();sailor();c.restore();
 }
-notify('生存 3 天 · 点海上物资抛钩，先做净水器',6);
+notify('点航海去探险 · 点物资抛钩',6);
 let last=performance.now();
 function loop(now){
  const dt=Math.min(.05,(now-last)/1000);last=now;
