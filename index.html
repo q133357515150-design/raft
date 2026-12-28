@@ -71,6 +71,7 @@ $('resume').onclick=()=>ended?location.reload():pause(false);
 onblur=()=>{if(!ended)pause()};
 onkeydown=e=>{
  const k=e.key.toLowerCase();
+ if(k===" "&&!paused&&spear){e.preventDefault();strike()}
  if(k==='p'&&!e.repeat&&!ended)pause(!paused);
  keys.add(k);
 };
@@ -80,7 +81,7 @@ function resize(){
  w=innerWidth;h=innerHeight;cx=w/2;cy=h*.51;
  const top=$('hud').getBoundingClientRect().bottom+8,bottom=$('tools').getBoundingClientRect().top-6;
  cy=(top+bottom)/2;
- s=Math.min(96,w/6.6,(bottom-top)/5.8);
+ s=Math.min(96,w/7.7,(bottom-top)/7.7);
  limit=(bottom-top)/s;
  const d=Math.min(2,devicePixelRatio);
  canvas.width=w*d;canvas.height=h*d;c.setTransform(d,0,0,d,0,0);
@@ -125,7 +126,84 @@ function label(btn,name,detail,ready=false){
  if(btn.innerHTML!==html)btn.innerHTML=html;
  btn.classList.toggle('ready',ready);
 }
+let building=false,spear=false,shark=null,nextRaid=32,hits=0;
+const dirs=[[1,0],[-1,0],[0,1],[0,-1]];
+const around=t=>dirs.map(([x,y])=>({x:t.x+x,y:t.y+y}));
+function sites(){
+ const free=new Map();
+ for(const t of tiles)for(const q of around(t)){
+  if(!tile(q)&&Math.max(Math.abs(q.x),Math.abs(q.y))<=2)
+   free.set(q.x+','+q.y,q);
+ }
+ return [...free.values()];
+}
+const buildBtn=action(()=>{
+ if(!sites().length){notify('木筏已满');return}
+ building=!building;if(building)notify('点击绿色加号铺设地板');
+});
+const spearBtn=action(()=>{
+ if(!spear){if(pay([3,0,1])){spear=true;notify('已装备长矛')}return}
+ strike();
+});
+function strike(){
+ if(!shark||shark.eta>5){notify('等鲨鱼靠近木筏');return}
+ if(time<shark.cool)return;
+ shark.cool=time+.35;
+ if(--shark.hp===0){shark=null;hits++;notify('鲨鱼已撤退！');nextRaid=time+30}
+}
+// 只攻击移除后仍然连通的外缘地板，防止玩家被困在孤岛。
+function connected(skip){
+ const queue=[tiles.find(t=>t!==skip)].filter(Boolean);
+ for(const t of queue)for(const p of around(t)){
+  const n=tile(p);
+  if(n&&n!==skip&&!queue.includes(n))queue.push(n);
+ }
+ return queue.length===tiles.length-1;
+}
+function raid(dt){
+ if(!shark&&time>=nextRaid){
+  const candidates=[];
+  for(const t of tiles){
+   if(!connected(t))continue;
+   for(const [x,y] of dirs){
+    if(!tiles.some(q=>(q.x-t.x)*x+(q.y-t.y)*y>0))
+     candidates.push({t,x,y,eta:8,hp:3,cool:0});
+   }
+  }
+  shark=candidates[Math.floor(random()*candidates.length)];
+  building=false;
+ }
+ if(!shark)return;
+ shark.eta-=dt;
+ if(shark.eta<=0){
+  tiles.splice(tiles.indexOf(shark.t),1);goal=null;
+  if(!tiles.length){finish('木筏沉没');return}
+  if(!tile(player))Object.assign(player,tiles.slice().sort((a,b)=>dist(a,player)-dist(b,player))[0]);
+  shark=null;nextRaid=time+30;notify('损失一块地板');
+ }
+}
+function threat(){
+ if(building)for(const q of sites()){
+  c.lineWidth=.04;box(q.x-.43,q.y-.43,.86,.86,.1,'#57df97ba','#dcffe5');
+  c.lineWidth=.08;for(const [x,y] of dirs)path([q.x,q.y,q.x+x*.22,q.y+y*.22],null,'white');
+ }
+ if(!shark)return;
+ const {t,x,y,eta,hp,cool}=shark,d=.89+Math.max(0,eta-5)*.68;
+ c.lineWidth=.06;box(t.x-.46,t.y-.46,.92,.92,.08,'#f5393055','#ff5941');
+ local(t.x+x*d,t.y+y*d,Math.atan2(y,x),()=>{
+  c.lineWidth=.035;
+  const skin=cool>time?'#ff8977':'#6089ab';
+  path([-.22,0,.38,-.55,.23,0,.38,.55],skin,ink);
+  local(.56,0,sin(time*10)*.32,()=>path([-.1,0,.39,-.34,.29,0,.39,.34],skin,ink));
+  oval(.09,0,.59,.3,skin,ink);
+  path([-.1,0,.27,-.17,.19,.05],'#264663',ink);
+  for(const side of [-1,1])oval(-.28,side*.15,.057,.057,'#ffeb85',ink);
+  for(let i=0;i<hp;i++)oval(-.2+i*.2,-.47,.073,.073,'#ff5247',ink);
+ });
+}
 function display(){
+ label(buildBtn,building?'取消':'扩建','2 木板',building);
+ label(spearBtn,spear?'刺击':'制长矛',spear?(shark?'剩 '+shark.hp+' 击':'已装备'):'3木 1叶',spear&&shark&&shark.eta<=5);
  stats.forEach((v,i)=>{
   meters[i].querySelector('strong').textContent=Math.ceil(v);
   meters[i].querySelector('em').style.width=v+'%';
@@ -162,6 +240,11 @@ populate();
 canvas.onpointerdown=e=>{
  if(paused)return;
  const p={x:(e.clientX-cx)/s,y:(e.clientY-cy)/s};
+ if(building){
+  const spot=sites().find(q=>dist(q,p)<.51);
+  if(spot&&pay([2])){tiles.push(spot);refresh();building=false;notify('地板 +1')}
+  return;
+ }
  if(tile(p)){goal=tile(p);return}
  if(hook)return;
  const q=items.slice().sort((a,b)=>dist(p,a)-dist(p,b))[0];
@@ -174,7 +257,7 @@ function moveTo(p,target,step){
  return d<=step;
 }
 function update(dt){
- time+=dt;survive(dt);if(ended)return;
+ time+=dt;survive(dt);if(!ended)raid(dt);if(ended)return;
  let dx=+ (keys.has('d')||keys.has('arrowright'))-(keys.has('a')||keys.has('arrowleft'));
  let dy=+ (keys.has('s')||keys.has('arrowdown'))-(keys.has('w')||keys.has('arrowup'));
  const p={...player};
@@ -199,7 +282,9 @@ function update(dt){
    spawn(q.kind);hook=null;
   }
  }
- if(time>until&&stats[2]<25) $('tip').textContent='快用净水器制水并饮用！';
+ if(shark)$('tip').textContent=shark.eta>5?'鲨鱼靠近！准备长矛':'正在啃咬！点刺击 × '+shark.hp+' · '+Math.ceil(shark.eta)+' 秒';
+ else if(building)$('tip').textContent='点绿色加号扩建，或取消';
+ else if(time>until&&stats[2]<25) $('tip').textContent='快用净水器制水并饮用！';
  else if(time>until&&stats[1]<25)$('tip').textContent='快捕鱼并使用烤架！';
  else if(time>until)$('tip').textContent='点击漂浮物抛钩  ·  点木筏或用 WASD 移动';
 }
@@ -250,6 +335,7 @@ names.forEach((name,i)=>{
  el.firstChild.style.background='center/contain no-repeat url('+tmp.toDataURL()+')';
 });
 function drawBadge(ctx,i){const old=c;c=ctx;icon(i);c=old}
+resize();items.length=0;populate();
 const waves=Array.from({length:320},()=>[random(),random(),random()*6]);
 function water(){
  const grad=c.createLinearGradient(0,h,w,0);
@@ -307,7 +393,7 @@ function draw(){
   });
  }
  if(hook){c.lineWidth=.055;oval(hook.x,hook.y,.105,.105,null,'white')}
- sailor();c.restore();
+ threat();sailor();c.restore();
 }
 let last=performance.now();
 function loop(now){
