@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="zh-CN">
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Raft</title>
 <style>
 *{box-sizing:border-box;user-select:none;touch-action:none}
@@ -92,16 +92,58 @@ header>section:last-child{white-space:nowrap}
 @media(max-height:500px){#hud{top:43px;left:8px;gap:3px}#joy{height:72px;width:72px;bottom:10%}#joy div{margin:17px}#cast{bottom:10%;width:60px;height:60px}.brand{font-size:18px}#tools button{min-width:62px}}
 @media(max-width:680px) and (orientation:portrait){#hud{top:88px;flex-direction:row;left:50%;transform:translateX(-50%);white-space:nowrap}#joy,#cast{bottom:22%}}
 @media(max-width:540px) and (orientation:landscape){#joy,#cast{bottom:23%}}
+#turn{position:fixed;inset:0;z-index:8;display:grid;place-items:center;background:#032c46b8;padding:16px}
+#turn article{width:min(360px,100%);padding:24px 16px}
+#turn p{line-height:1.6;font-size:14px}
+#turn button{min-height:44px;padding:8px 20px}
+#full{display:none}
+body.mobile #full{display:flex}
+:root{--safeX:max(8px,env(safe-area-inset-left),env(safe-area-inset-right));--safeB:max(8px,env(safe-area-inset-bottom));--safeT:max(6px,env(safe-area-inset-top))}
+@media(orientation:landscape){
+ .mobile main{padding:var(--safeT) var(--safeX) var(--safeB)}
+ .mobile main>header,.mobile #bag,.mobile main>header>section{flex-wrap:nowrap;gap:4px}
+ .mobile #bag{order:0;width:auto}
+ .mobile #hud{left:var(--safeX);top:calc(var(--safeT) + 40px);gap:3px}
+ .mobile #joy{left:calc(var(--safeX) + 2vw);bottom:calc(var(--safeB) + 6vh);width:76px;height:76px}
+ .mobile #joy div{margin:19px}
+ .mobile #cast{right:calc(var(--safeX) + 2vw);bottom:calc(var(--safeB) + 6vh);width:66px;height:66px}
+ .mobile #tools{bottom:var(--safeB);flex-wrap:nowrap;white-space:nowrap;gap:4px;left:50%;transform:translateX(-50%);width:auto}
+ .mobile #tools button{min-width:0;width:clamp(59px,9vw,88px);padding:4px 1px;min-height:46px;font-size:12px}
+ .mobile #tools span{font-size:10px}
+ .mobile footer{bottom:calc(var(--safeB) + 54px)}
+ .mobile #tip{font-size:11px;padding:4px 9px}
+ .mobile #panel{max-height:calc(100dvh - var(--safeT) - var(--safeB))}
+ .mobile #full,.mobile #pause{min-width:40px;min-height:40px;padding:4px 7px;font-size:12px}
+ .mobile .label{display:none}
+ .mobile #bag .chip{padding:4px 6px;gap:3px}
+ .mobile #bag i{width:23px}
+ .mobile #bag b{font-size:14px}
+ .mobile #day{padding:5px;font-size:11px}
+}
+@media(orientation:landscape) and (max-width:650px){
+ .mobile .brand{display:none}
+ .mobile #bag .chip{padding:4px 3px}
+ .mobile #joy,.mobile #cast{bottom:calc(var(--safeB) + 40px);width:56px;height:56px}
+ .mobile #joy div{margin:9px}
+ .mobile #hud .meter{padding:2px 4px;font-size:10px}
+ .mobile #hud{top:calc(var(--safeT) + 38px)}
+}
+@media(orientation:landscape) and (max-height:305px){
+ .mobile #hud{flex-direction:row;top:calc(var(--safeT) + 36px)}
+ .mobile #hud .meter{padding:2px 4px;font-size:10px}
+ .mobile #hud .meter span{width:48px}
+}
 </style>
 <canvas id="sea"></canvas>
 <main><div id="aim"></div><div id="joy"><div></div></div><button id="cast">抛钩</button>
 <header><div class="brand chip">Raft</div>
-<section id="bag"></section><section><div class="chip" id="day"></div><button id="pause" aria-label="暂停">❚❚</button></section></header>
+<section id="bag"></section><section><div class="chip" id="day"></div><button id="full">全屏</button><button id="pause" aria-label="暂停">❚❚</button></section></header>
 <div id="hud"></div>
 <section id="tools"></section><footer><div id="tip"></div></footer>
 <div id="veil" hidden><article><h2 id="title"></h2><p id="summary"></p><button id="resume">继续航行</button></article></div>
 <div id="port" hidden><div id="panel"><header><b id="heading"></b><button id="close">回木筏</button></header><div id="stock"></div><div id="content"></div><div id="note"></div><div id="choices"></div></div></div>
 </main>
+<div id="turn" hidden><article><h2>横屏玩 Raft</h2><p id="turnHint">点下方按钮尝试自动横屏，也可以直接把手机横过来。等待期间游戏暂停。</p><button id="enterWide">进入横屏</button></article></div>
 <script>
 'use strict';
 let $=id=>document.getElementById(id), canvas=$('sea'), c=null;
@@ -275,8 +317,10 @@ function finish(msg){
 }
 function survive(dt){
  dt*=1+Math.min(.55,time/900);
- stats[1]=Math.max(0,stats[1]-dt*.88);
- stats[2]=Math.max(0,stats[2]-dt*1.12);
+ // 仅放慢饱食和水分消耗，保留缺水、饥饿时的生命损失速度。
+ const drain=dt*.30;
+ stats[1]=Math.max(0,stats[1]-drain*.88);
+ stats[2]=Math.max(0,stats[2]-drain*1.12);
  if(!stats[1]||!stats[2])stats[0]=Math.max(0,stats[0]-dt*4);
  display();
  if(!stats[0])finish('体力耗尽');
@@ -598,7 +642,51 @@ function fishPage(){
  },true);
  choice('返回日志',hub);
 }
-display();onresize=resize;
+// 全屏和锁定方向均可能被浏览器拒绝。以实际视口决定是否暂停，
+ // 不改动原有暂停、存档、探索菜单的状态。
+const mobile=navigator.maxTouchPoints>0||matchMedia('(pointer:coarse)').matches;
+document.body.classList.toggle('mobile',mobile);
+let rotating=false;
+function syncScreen(){
+ const portrait=mobile&&innerHeight>innerWidth;
+ if(portrait!==rotating){
+  resetInput();keys.clear();
+  if(portrait)save();
+ }
+ rotating=portrait;
+ $('turn').hidden=!portrait;
+ $('full').textContent=document.fullscreenElement||document.webkitFullscreenElement?'退出':'全屏';
+ resize();
+}
+async function enterWide(){
+ const root=document.documentElement;
+ try{
+  if(!document.fullscreenElement&&!document.webkitFullscreenElement){
+   const request=root.requestFullscreen||root.webkitRequestFullscreen;
+   if(request)await request.call(root);
+  }
+ }catch{}
+ try{await window.screen.orientation.lock('landscape')}catch{}
+ syncScreen();
+ if(rotating){
+  $('turnHint').textContent='请关闭手机的竖屏锁定，再把手机横过来。横屏后会自动进入游戏。';
+  $('enterWide').textContent='重新尝试';
+ }else if(!document.fullscreenElement&&!document.webkitFullscreenElement){
+  notify('浏览器未开启全屏，可直接横屏玩',3);
+ }
+}
+$('enterWide').onclick=enterWide;
+$('full').onclick=async()=>{
+ if(!document.fullscreenElement&&!document.webkitFullscreenElement)return enterWide();
+ try{window.screen.orientation.unlock()}catch{}
+ try{await (document.exitFullscreen||document.webkitExitFullscreen).call(document)}catch{}
+ syncScreen();
+};
+display();
+onresize=syncScreen;
+document.addEventListener('fullscreenchange',syncScreen);
+document.addEventListener('webkitfullscreenchange',syncScreen);
+window.visualViewport?.addEventListener('resize',syncScreen);
 // 世界坐标为东、南、高度。投影和拾取共享同一相机基向量。
 const add=(a,b,k=1)=>[a[0]+b[0]*k,a[1]+b[1]*k,a[2]+b[2]*k];
 const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
@@ -1106,13 +1194,13 @@ function draw(){
  flush();gl.clear(gl.DEPTH_BUFFER_BIT);hands();flush();
 }
 
-restore();resize();populate();
+restore();syncScreen();populate();
 notify('左侧移动 · 右侧滑动转向 · 点漂浮物抛钩',7);
 let last=performance.now(),lastFrame=-1,frameWidth,frameHeight;
 function loop(now){
  const dt=Math.max(0,Math.min(.1,(now-last)/1000));last=now;
- if(!paused){for(let left=dt;left>0&&!ended;left-=1/30)update(Math.min(left,1/30))}
- if(!paused||lastFrame!==time||frameWidth!==w||frameHeight!==h){
+ if(!paused&&!rotating){for(let left=dt;left>0&&!ended;left-=1/30)update(Math.min(left,1/30))}
+ if((!paused&&!rotating)||lastFrame!==time||frameWidth!==w||frameHeight!==h){
   draw();lastFrame=time;frameWidth=w;frameHeight=h;
  }
  requestAnimationFrame(loop);
