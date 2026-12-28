@@ -40,11 +40,20 @@ footer{bottom:9px}#tip{font-size:12px;padding:7px 12px}button{min-height:36px}
 #tools .ready{background:#9cf4bb}
 @media(max-width:540px){header{flex-wrap:wrap}#bag{order:3;width:100%;justify-content:center}#hud{margin-top:7px}.meter span{width:62px}}
 @media(max-width:760px),(max-height:500px){#tools{bottom:46px}#tools button{padding:4px 6px}.meter{font-size:11px;padding:4px 8px}.meter span{width:60px}#hud{margin-top:6px}}
+#day{font-variant-numeric:tabular-nums;font-size:13px;background:#ffce6b}
+header>section:last-child{white-space:nowrap}
+@media(max-width:980px){.label,small{display:none}}
+@media(max-width:680px){header{flex-wrap:wrap}#bag{order:3;width:100%;justify-content:center}}
+@media(max-height:480px) and (min-width:540px){
+ #bag{order:0;width:auto}.chip{padding:3px 6px}#day{font-size:11px}
+ #hud{margin-top:4px}.meter span{width:50px}
+}
+@media(max-width:360px){#bag .chip{padding:5px 4px}#bag i{width:24px}#tools button{padding:3px}#tip{font-size:11px}}
 </style>
 <canvas id="sea"></canvas>
 <main>
 <header><div class="brand chip">漂流日记 <small>DRIFT LOG</small></div>
-<section id="bag"></section><button id="pause" aria-label="暂停">❚❚</button></header>
+<section id="bag"></section><section><div class="chip" id="day"></div><button id="pause" aria-label="暂停">❚❚</button></section></header>
 <div id="hud"></div>
 <section id="tools"></section><footer><div id="tip"></div></footer>
 <div id="veil" hidden><article><h2 id="title"></h2><p id="summary"></p><button id="resume">继续航行</button></article></div>
@@ -63,9 +72,13 @@ function notify(msg,duration=2){$('tip').textContent=msg;until=time+duration}
 function refresh(){bag.forEach((v,i)=>$('count'+i).textContent=v)}
 function pause(stop=true){
  paused=stop;keys.clear();$('veil').hidden=!stop;
- $('title').textContent='航行暂停';$('summary').textContent='已打捞 '+total+' 件物资';
+ $('title').textContent='航行暂停';$('summary').textContent='打捞 '+total+' 件 · 击退 '+hits+' 次 · '+score()+' 分';
 }
+const dayLength=60,deadline=dayLength*3;
+const day=()=>Math.min(3,1+Math.floor(time/dayLength));
+const interval=()=>32-time/18;
 let total=0;
+function score(){return Math.floor(time)+total*5+hits*30+tiles.length*10}
 $('pause').onclick=()=>pause();
 $('resume').onclick=()=>ended?location.reload():pause(false);
 onblur=()=>{if(!ended)pause()};
@@ -81,7 +94,7 @@ function resize(){
  w=innerWidth;h=innerHeight;cx=w/2;cy=h*.51;
  const top=$('hud').getBoundingClientRect().bottom+8,bottom=$('tools').getBoundingClientRect().top-6;
  cy=(top+bottom)/2;
- s=Math.min(96,w/7.7,(bottom-top)/7.7);
+ s=Math.min(96,w/7.5,(bottom-top)/7.5);
  limit=(bottom-top)/s;
  const d=Math.min(2,devicePixelRatio);
  canvas.width=w*d;canvas.height=h*d;c.setTransform(d,0,0,d,0,0);
@@ -138,6 +151,7 @@ function sites(){
  return [...free.values()];
 }
 const buildBtn=action(()=>{
+ if(shark){notify('先击退鲨鱼再扩建');return}
  if(!sites().length){notify('木筏已满');return}
  building=!building;if(building)notify('点击绿色加号铺设地板');
 });
@@ -149,7 +163,7 @@ function strike(){
  if(!shark||shark.eta>5){notify('等鲨鱼靠近木筏');return}
  if(time<shark.cool)return;
  shark.cool=time+.35;
- if(--shark.hp===0){shark=null;hits++;notify('鲨鱼已撤退！');nextRaid=time+30}
+ if(--shark.hp===0){shark=null;hits++;notify('鲨鱼已撤退！');nextRaid=time+interval()}
 }
 // 只攻击移除后仍然连通的外缘地板，防止玩家被困在孤岛。
 function connected(skip){
@@ -179,7 +193,7 @@ function raid(dt){
   tiles.splice(tiles.indexOf(shark.t),1);goal=null;
   if(!tiles.length){finish('木筏沉没');return}
   if(!tile(player))Object.assign(player,tiles.slice().sort((a,b)=>dist(a,player)-dist(b,player))[0]);
-  shark=null;nextRaid=time+30;notify('损失一块地板');
+  shark=null;nextRaid=time+interval();notify('损失一块地板');
  }
 }
 function threat(){
@@ -202,6 +216,9 @@ function threat(){
  });
 }
 function display(){
+ const remaining=Math.max(0,Math.ceil(deadline-time));
+ const text='第 '+day()+'/3 天 · '+Math.floor(remaining/60)+':'+String(remaining%60).padStart(2,'0');
+ if($('day').textContent!==text)$('day').textContent=text;
  label(buildBtn,building?'取消':'扩建','2 木板',building);
  label(spearBtn,spear?'刺击':'制长矛',spear?(shark?'剩 '+shark.hp+' 击':'已装备'):'3木 1叶',spear&&shark&&shark.eta<=5);
  stats.forEach((v,i)=>{
@@ -218,16 +235,17 @@ function finish(msg){
  ended=true;pause();$('title').textContent=msg;$('resume').textContent='重新出海';
 }
 function survive(dt){
+ dt*=1+time/900;
  stats[1]=Math.max(0,stats[1]-dt*.88);
  stats[2]=Math.max(0,stats[2]-dt*1.12);
  if(!stats[1]||!stats[2])stats[0]=Math.max(0,stats[0]-dt*4);
  display();
  if(!stats[0])finish('体力耗尽');
 }
-display();onresize=resize;resize();
+display();onresize=resize;
 function spawn(kind){
  let p;
- for(let n=0;n<120;n++){
+ for(let n=0;n<60;n++){
   p={x:(random()-.5)*(w/s-1),y:(random()-.5)*(limit-1),kind,angle:random()*1.6-.8};
   if(clear(p)&&items.every(q=>dist(p,q)>.97)){items.push(p);return}
  }
@@ -236,12 +254,12 @@ function clear(p){return tiles.every(t=>dist(t,p)>1.05)}
 function populate(){
  for(let i=0;i<15;i++)spawn(i%names.length);
 }
-populate();
 canvas.onpointerdown=e=>{
  if(paused)return;
  const p={x:(e.clientX-cx)/s,y:(e.clientY-cy)/s};
  if(building){
   const spot=sites().find(q=>dist(q,p)<.51);
+  if(spot&&shark){notify("先击退鲨鱼再扩建");building=false;return}
   if(spot&&pay([2])){tiles.push(spot);refresh();building=false;notify('地板 +1')}
   return;
  }
@@ -251,6 +269,19 @@ canvas.onpointerdown=e=>{
  if(q&&dist(q,p)<Math.max(.52,24/s))hook={...player,q,back:false};
  else notify('瞄准海上的漂浮物');
 };
+// 点击远处的地板时，沿着相连格子寻路，绕开缺口。
+function waypoint(end){
+ const start=tile(player),paths=[[start]];
+ for(const route of paths){
+  const last=route[route.length-1];
+  if(last===end)return route[1]||end;
+  for(const q of around(last)){
+   const t=tile(q);
+   if(t&&!paths.some(r=>r[r.length-1]===t))paths.push([...route,t]);
+  }
+ }
+ return start;
+}
 function moveTo(p,target,step){
  const d=dist(p,target),f=Math.min(1,step/(d||1));
  p.x+=(target.x-p.x)*f;p.y+=(target.y-p.y)*f;
@@ -258,28 +289,36 @@ function moveTo(p,target,step){
 }
 function update(dt){
  time+=dt;survive(dt);if(!ended)raid(dt);if(ended)return;
+ if(time>=deadline){finish('生存三天 · 获救！');return}
  let dx=+ (keys.has('d')||keys.has('arrowright'))-(keys.has('a')||keys.has('arrowleft'));
  let dy=+ (keys.has('s')||keys.has('arrowdown'))-(keys.has('w')||keys.has('arrowup'));
  const p={...player};
  if(dx||dy){goal=null;moveTo(p,{x:p.x+dx,y:p.y+dy},dt*3)}
- else if(goal&&moveTo(p,goal,dt*3))goal=null;
+ else if(goal){
+  const target=waypoint(goal);
+  if(moveTo(p,target,dt*3)&&target===goal)goal=null;
+ }
  if(tile({x:p.x,y:player.y}))player.x=p.x;
  if(tile({x:player.x,y:p.y}))player.y=p.y;
  for(const q of [...items]){
   if(q===hook?.q)continue;
   q.x+=dt*.14;q.y+=dt*.035;
   if(!clear(q)||q.x>w/s/2-.24||Math.abs(q.y)>(limit-.8)/2||Math.abs(q.x)>w/s/2){
-   items.splice(items.indexOf(q),1);spawn(q.kind);
+   items.splice(items.indexOf(q),1);
   }
  }
- if(items.length<13)spawn(Math.floor(random()*names.length));
+ // 补足稀缺资源，避免坏运气造成长时间断供。
+ if(items.length<15){
+  const counts=names.map((_,i)=>items.filter(q=>q.kind===i).length);
+  spawn(counts.indexOf(Math.min(...counts)));
+ }
  // 只有钩子回到角色手中才结算，去程锁定目标，回程带动物品。
  if(hook&&moveTo(hook,hook.back?player:hook.q,dt*10)){
   if(!hook.back)hook.back=true;
   else{
    const q=hook.q;items.splice(items.indexOf(q),1);
    total++;bag[q.kind]++;refresh();notify(names[q.kind]+'  +1',1);
-   spawn(q.kind);hook=null;
+   hook=null;
   }
  }
  if(shark)$('tip').textContent=shark.eta>5?'鲨鱼靠近！准备长矛':'正在啃咬！点刺击 × '+shark.hp+' · '+Math.ceil(shark.eta)+' 秒';
@@ -334,13 +373,19 @@ names.forEach((name,i)=>{
  drawBadge(ctx,i);
  el.firstChild.style.background='center/contain no-repeat url('+tmp.toDataURL()+')';
 });
-function drawBadge(ctx,i){const old=c;c=ctx;icon(i);c=old}
-resize();items.length=0;populate();
+function drawBadge(ctx,i){
+ const old=c;
+ try{c=ctx;icon(i)}finally{c=old}
+}
+resize();populate();
 const waves=Array.from({length:320},()=>[random(),random(),random()*6]);
 function water(){
  const grad=c.createLinearGradient(0,h,w,0);
  grad.addColorStop(0,'#075b97');grad.addColorStop(.54,'#099fc0');grad.addColorStop(1,'#41d8ce');
  c.fillStyle=grad;c.fillRect(0,0,w,h);
+ // 每天傍晚海面逐渐转为靛蓝，保持物资的辨识度。
+ c.fillStyle='rgba(35,25,107,'+(.46*Math.pow(sin(PI*time/dayLength),6))+')';
+ c.fillRect(0,0,w,h);
  for(const [x,y,a] of waves){
   const X=x*w+sin(time+a)*9,Y=y*h+cos(time+a)*4;
   oval(X,Y,12+a*9,2+a,'#b9ffff0b');
@@ -395,6 +440,7 @@ function draw(){
  if(hook){c.lineWidth=.055;oval(hook.x,hook.y,.105,.105,null,'white')}
  threat();sailor();c.restore();
 }
+notify('生存 3 天 · 点海上物资抛钩，先做净水器',6);
 let last=performance.now();
 function loop(now){
  const dt=Math.min(.05,(now-last)/1000);last=now;
