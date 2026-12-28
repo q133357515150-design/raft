@@ -30,20 +30,30 @@ body{font-size:12px}main{padding:8px}.chip,button{padding:6px 9px;gap:4px;border
 section,header,footer{gap:4px}.brand{font-size:14px}small,.label{display:none}b{font-size:15px}
 footer{bottom:9px}#tip{font-size:12px;padding:7px 12px}button{min-height:36px}
 }
+#hud{display:flex;justify-content:center;margin-top:10px;gap:6px}
+.meter{font-size:13px;display:grid;gap:4px;padding:6px 12px}
+.meter span{width:82px;background:#dbccb0;border-radius:5px;overflow:hidden}
+.meter em{display:block;height:6px;background:var(--color)}
+#tools{position:absolute;bottom:68px;left:0;width:100%;justify-content:center}
+#tools button{flex-direction:column;gap:2px;padding:7px 13px}
+#tools span{font-size:11px;font-weight:600;color:#486175}
+#tools .ready{background:#9cf4bb}
+@media(max-width:540px){header{flex-wrap:wrap}#bag{order:3;width:100%;justify-content:center}#hud{margin-top:7px}.meter span{width:62px}}
+@media(max-width:760px),(max-height:500px){#tools{bottom:46px}#tools button{padding:4px 6px}.meter{font-size:11px;padding:4px 8px}.meter span{width:60px}#hud{margin-top:6px}}
 </style>
 <canvas id="sea"></canvas>
 <main>
 <header><div class="brand chip">漂流日记 <small>DRIFT LOG</small></div>
 <section id="bag"></section><button id="pause" aria-label="暂停">❚❚</button></header>
 <div id="hud"></div>
-<footer><div id="tip"></div></footer>
+<section id="tools"></section><footer><div id="tip"></div></footer>
 <div id="veil" hidden><article><h2 id="title"></h2><p id="summary"></p><button id="resume">继续航行</button></article></div>
 </main>
 <script>
 'use strict';
 let $=id=>document.getElementById(id), canvas=$('sea'), c=canvas.getContext('2d');
 const {sin,cos,hypot,random,PI}=Math, ink='#173e4c';
-const names=['木板','塑料','叶子'], bag=names.map(()=>0);
+const names=['木板','塑料','叶子','鲜鱼'], bag=names.map(()=>0);
 const tiles=[],items=[],keys=new Set(),player={x:0,y:0};
 for(let x=-1;x<=1;x++)for(let y=-1;y<=1;y++)tiles.push({x,y});
 let w,h,s,cx,cy,time=0,hook=null,goal=null,paused=false,ended=false,until=0;
@@ -68,15 +78,79 @@ onkeyup=e=>keys.delete(e.key.toLowerCase());
 // 游戏坐标以一块地板为单位，绘制和点击共用同一变换。
 function resize(){
  w=innerWidth;h=innerHeight;cx=w/2;cy=h*.51;
- s=Math.min(96,w/6.6,h/7.6);
+ const top=$('hud').getBoundingClientRect().bottom+8,bottom=$('tools').getBoundingClientRect().top-6;
+ cy=(top+bottom)/2;
+ s=Math.min(96,w/6.6,(bottom-top)/5.8);
+ limit=(bottom-top)/s;
  const d=Math.min(2,devicePixelRatio);
  canvas.width=w*d;canvas.height=h*d;c.setTransform(d,0,0,d,0,0);
 }
-onresize=resize;resize();
+let limit;
+const stats=[100,100,100],meters=[];
+['生命','饱食','水分'].forEach((label,i)=>{
+ const el=document.createElement('div');el.className='chip meter';
+ el.innerHTML='<div>'+label+' <strong>100</strong></div><span><em></em></span>';
+ el.style.setProperty('--color',['#ed634c','#ffad32','#27b5da'][i]);
+ $('hud').append(el);meters.push(el);
+});
+function action(fn){
+ const btn=document.createElement('button');$('tools').append(btn);
+ btn.onclick=()=>{if(!paused){fn();refresh();display()}};
+ return btn;
+}
+function pay(cost){
+ if(cost.some((n,i)=>n>bag[i])){notify('材料不足，继续打捞');return false}
+ cost.forEach((n,i)=>bag[i]-=n);return true;
+}
+// 设备依次经过未制作、空闲、加工和可食用状态。
+const machines=[
+ {name:'净水器',recipe:'2木 2塑 1叶',cost:[2,2,1],start:'舀海水',use:'喝淡水',stat:2},
+ {name:'烤架',recipe:'2木 1塑 2叶',cost:[2,1,2],start:'烤鱼',use:'吃烤鱼',stat:1}
+];
+for(const m of machines){
+ m.done=null;
+ m.btn=action(()=>{
+  if(!m.built){if(pay(m.cost)){m.built=true;notify(m.name+' 已就绪')}return}
+  if(m.done===null){
+   if(m.stat===1&&!pay([0,0,0,1])){notify('先用钩子捕鱼');return}
+   m.done=time+4;
+  }else if(time>=m.done){
+   stats[m.stat]=Math.min(100,stats[m.stat]+50);
+   stats[0]=Math.min(100,stats[0]+6);m.done=null;notify(m.use+' · 恢复体力');
+  }
+ });
+}
+function label(btn,name,detail,ready=false){
+ const html=name+'<span>'+detail+'</span>';
+ if(btn.innerHTML!==html)btn.innerHTML=html;
+ btn.classList.toggle('ready',ready);
+}
+function display(){
+ stats.forEach((v,i)=>{
+  meters[i].querySelector('strong').textContent=Math.ceil(v);
+  meters[i].querySelector('em').style.width=v+'%';
+ });
+ for(const m of machines){
+  const busy=m.done!==null,ready=busy&&time>=m.done;
+  label(m.btn,!m.built?'制作'+m.name:ready?m.use:busy?'加工中':m.start,
+    !m.built?m.recipe:ready?'恢复 50':busy?Math.ceil(m.done-time)+' 秒':m.stat===1?'1 鲜鱼':'海水免费',ready);
+ }
+}
+function finish(msg){
+ ended=true;pause();$('title').textContent=msg;$('resume').textContent='重新出海';
+}
+function survive(dt){
+ stats[1]=Math.max(0,stats[1]-dt*.88);
+ stats[2]=Math.max(0,stats[2]-dt*1.12);
+ if(!stats[1]||!stats[2])stats[0]=Math.max(0,stats[0]-dt*4);
+ display();
+ if(!stats[0])finish('体力耗尽');
+}
+display();onresize=resize;resize();
 function spawn(kind){
  let p;
  for(let n=0;n<120;n++){
-  p={x:(random()-.5)*(w/s-1),y:(random()-.5)*(h/s-2.9),kind,angle:random()*1.6-.8};
+  p={x:(random()-.5)*(w/s-1),y:(random()-.5)*(limit-1),kind,angle:random()*1.6-.8};
   if(clear(p)&&items.every(q=>dist(p,q)>.97)){items.push(p);return}
  }
 }
@@ -100,7 +174,7 @@ function moveTo(p,target,step){
  return d<=step;
 }
 function update(dt){
- time+=dt;
+ time+=dt;survive(dt);if(ended)return;
  let dx=+ (keys.has('d')||keys.has('arrowright'))-(keys.has('a')||keys.has('arrowleft'));
  let dy=+ (keys.has('s')||keys.has('arrowdown'))-(keys.has('w')||keys.has('arrowup'));
  const p={...player};
@@ -111,7 +185,7 @@ function update(dt){
  for(const q of [...items]){
   if(q===hook?.q)continue;
   q.x+=dt*.14;q.y+=dt*.035;
-  if(!clear(q)||q.x>w/s/2-.24||Math.abs(q.y)>(h/s-2.65)/2||Math.abs(q.x)>w/s/2){
+  if(!clear(q)||q.x>w/s/2-.24||Math.abs(q.y)>(limit-.8)/2||Math.abs(q.x)>w/s/2){
    items.splice(items.indexOf(q),1);spawn(q.kind);
   }
  }
@@ -125,7 +199,9 @@ function update(dt){
    spawn(q.kind);hook=null;
   }
  }
- if(time>until)$('tip').textContent='点击漂浮物抛钩  ·  点木筏或用 WASD 移动';
+ if(time>until&&stats[2]<25) $('tip').textContent='快用净水器制水并饮用！';
+ else if(time>until&&stats[1]<25)$('tip').textContent='快捕鱼并使用烤架！';
+ else if(time>until)$('tip').textContent='点击漂浮物抛钩  ·  点木筏或用 WASD 移动';
 }
 function shape(fill,line){
  if(fill){c.fillStyle=fill;c.fill()}
@@ -146,7 +222,11 @@ function local(x,y,angle,draw){
 }
 function icon(k){
  c.lineWidth=.035;
- if(k===0){
+ if(k===3){
+  path([-.1,0,-.36,-.18,-.36,.18],'#ff9854',ink);
+  oval(.06,0,.27,.17,'#ffb87b',ink);oval(.18,-.04,.034,.034,ink);
+  path([0,-.12,-.05,0,0,.12],null,'#fff3b0');
+ }else if(k===0){
   box(-.37,-.14,.74,.28,.04,'#f7ae55',ink);
   path([-.31,-.06,.15,-.06],null,'#ffe3a3');path([-.14,.06,.29,.06],null,'#ba612c');
  }else if(k===1){
