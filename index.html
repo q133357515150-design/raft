@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>漂流日记 · Drift Log</title>
+<style>
+*{box-sizing:border-box;user-select:none;touch-action:none}
+body{margin:0;background:#087fac;color:#11374b;font:bold 15px system-ui,sans-serif;overflow:hidden}
+canvas,main{position:fixed;inset:0;width:100%;height:100%}
+main{pointer-events:none;padding:clamp(10px,2vw,28px)}
+header,section,footer,button,.chip{display:flex;align-items:center;gap:10px}
+header{justify-content:space-between}
+section{flex-wrap:wrap}
+button,.chip,article{border:2px solid #143d51;background:#fff6db;color:inherit;border-radius:15px;box-shadow:0 4px #10364c66;padding:10px 15px;font:inherit}
+button{cursor:pointer;pointer-events:auto;justify-content:center;min-height:44px}
+button:hover{background:#ffd579}
+button:active{transform:translateY(2px)}
+.brand{background:#143d51;color:#fff5cf;font-size:19px;letter-spacing:2px}
+small{font-size:10px;color:#ffc45b;letter-spacing:2px}
+i{width:30px;height:26px;display:inline-block}
+b{font-size:19px}
+footer{position:absolute;bottom:20px;left:0;width:100%;justify-content:center;flex-wrap:wrap}
+#tip{background:#10364cea;color:white;border-radius:24px;padding:10px 18px;font-size:14px}
+#veil{position:fixed;inset:0;background:#04335188;display:grid;place-items:center;pointer-events:auto}
+[hidden]{display:none!important}
+article{text-align:center;padding:24px 45px}
+article button{margin:auto;background:#ffbc54}
+@media(max-width:760px),(max-height:500px){
+body{font-size:12px}main{padding:8px}.chip,button{padding:6px 9px;gap:4px;border-radius:11px}
+section,header,footer{gap:4px}.brand{font-size:14px}small,.label{display:none}b{font-size:15px}
+footer{bottom:9px}#tip{font-size:12px;padding:7px 12px}button{min-height:36px}
+}
+</style>
+<canvas id="sea"></canvas>
+<main>
+<header><div class="brand chip">漂流日记 <small>DRIFT LOG</small></div>
+<section id="bag"></section><button id="pause" aria-label="暂停">❚❚</button></header>
+<div id="hud"></div>
+<footer><div id="tip"></div></footer>
+<div id="veil" hidden><article><h2 id="title"></h2><p id="summary"></p><button id="resume">继续航行</button></article></div>
+</main>
+<script>
+'use strict';
+let $=id=>document.getElementById(id), canvas=$('sea'), c=canvas.getContext('2d');
+const {sin,cos,hypot,random,PI}=Math, ink='#173e4c';
+const names=['木板','塑料','叶子'], bag=names.map(()=>0);
+const tiles=[],items=[],keys=new Set(),player={x:0,y:0};
+for(let x=-1;x<=1;x++)for(let y=-1;y<=1;y++)tiles.push({x,y});
+let w,h,s,cx,cy,time=0,hook=null,goal=null,paused=false,ended=false,until=0;
+const dist=(a,b)=>hypot(a.x-b.x,a.y-b.y);
+const tile=p=>tiles.find(t=>Math.round(p.x)==t.x&&Math.round(p.y)==t.y);
+function notify(msg,duration=2){$('tip').textContent=msg;until=time+duration}
+function refresh(){bag.forEach((v,i)=>$('count'+i).textContent=v)}
+function pause(stop=true){
+ paused=stop;keys.clear();$('veil').hidden=!stop;
+ $('title').textContent='航行暂停';$('summary').textContent='已打捞 '+total+' 件物资';
+}
+let total=0;
+$('pause').onclick=()=>pause();
+$('resume').onclick=()=>ended?location.reload():pause(false);
+onblur=()=>{if(!ended)pause()};
+onkeydown=e=>{
+ const k=e.key.toLowerCase();
+ if(k==='p'&&!e.repeat&&!ended)pause(!paused);
+ keys.add(k);
+};
+onkeyup=e=>keys.delete(e.key.toLowerCase());
+// 游戏坐标以一块地板为单位，绘制和点击共用同一变换。
+function resize(){
+ w=innerWidth;h=innerHeight;cx=w/2;cy=h*.51;
+ s=Math.min(96,w/6.6,h/7.6);
+ const d=Math.min(2,devicePixelRatio);
+ canvas.width=w*d;canvas.height=h*d;c.setTransform(d,0,0,d,0,0);
+}
+onresize=resize;resize();
+function spawn(kind){
+ let p;
+ for(let n=0;n<120;n++){
+  p={x:(random()-.5)*(w/s-1),y:(random()-.5)*(h/s-2.9),kind,angle:random()*1.6-.8};
+  if(clear(p)&&items.every(q=>dist(p,q)>.97)){items.push(p);return}
+ }
+}
+function clear(p){return tiles.every(t=>dist(t,p)>1.05)}
+function populate(){
+ for(let i=0;i<15;i++)spawn(i%names.length);
+}
+populate();
+canvas.onpointerdown=e=>{
+ if(paused)return;
+ const p={x:(e.clientX-cx)/s,y:(e.clientY-cy)/s};
+ if(tile(p)){goal=tile(p);return}
+ if(hook)return;
+ const q=items.slice().sort((a,b)=>dist(p,a)-dist(p,b))[0];
+ if(q&&dist(q,p)<Math.max(.52,24/s))hook={...player,q,back:false};
+ else notify('瞄准海上的漂浮物');
+};
+function moveTo(p,target,step){
+ const d=dist(p,target),f=Math.min(1,step/(d||1));
+ p.x+=(target.x-p.x)*f;p.y+=(target.y-p.y)*f;
+ return d<=step;
+}
+function update(dt){
+ time+=dt;
+ let dx=+ (keys.has('d')||keys.has('arrowright'))-(keys.has('a')||keys.has('arrowleft'));
+ let dy=+ (keys.has('s')||keys.has('arrowdown'))-(keys.has('w')||keys.has('arrowup'));
+ const p={...player};
+ if(dx||dy){goal=null;moveTo(p,{x:p.x+dx,y:p.y+dy},dt*3)}
+ else if(goal&&moveTo(p,goal,dt*3))goal=null;
+ if(tile({x:p.x,y:player.y}))player.x=p.x;
+ if(tile({x:player.x,y:p.y}))player.y=p.y;
+ for(const q of [...items]){
+  if(q===hook?.q)continue;
+  q.x+=dt*.14;q.y+=dt*.035;
+  if(!clear(q)||q.x>w/s/2-.24||Math.abs(q.y)>(h/s-2.65)/2||Math.abs(q.x)>w/s/2){
+   items.splice(items.indexOf(q),1);spawn(q.kind);
+  }
+ }
+ if(items.length<13)spawn(Math.floor(random()*names.length));
+ // 只有钩子回到角色手中才结算，去程锁定目标，回程带动物品。
+ if(hook&&moveTo(hook,hook.back?player:hook.q,dt*10)){
+  if(!hook.back)hook.back=true;
+  else{
+   const q=hook.q;items.splice(items.indexOf(q),1);
+   total++;bag[q.kind]++;refresh();notify(names[q.kind]+'  +1',1);
+   spawn(q.kind);hook=null;
+  }
+ }
+ if(time>until)$('tip').textContent='点击漂浮物抛钩  ·  点木筏或用 WASD 移动';
+}
+function shape(fill,line){
+ if(fill){c.fillStyle=fill;c.fill()}
+ if(line){c.strokeStyle=line;c.stroke()}
+}
+function oval(x,y,a,b,color,line){
+ c.beginPath();c.ellipse(x,y,a,b,0,0,2*PI);shape(color,line);
+}
+function box(x,y,a,b,r,color,line){
+ c.beginPath();c.roundRect(x,y,a,b,r);shape(color,line);
+}
+function path(points,color,line){
+ c.beginPath();for(let i=0;i<points.length;i+=2)c.lineTo(points[i],points[i+1]);
+ if(color)c.closePath();shape(color,line);
+}
+function local(x,y,angle,draw){
+ c.save();c.translate(x,y);c.rotate(angle);draw();c.restore();
+}
+function icon(k){
+ c.lineWidth=.035;
+ if(k===0){
+  box(-.37,-.14,.74,.28,.04,'#f7ae55',ink);
+  path([-.31,-.06,.15,-.06],null,'#ffe3a3');path([-.14,.06,.29,.06],null,'#ba612c');
+ }else if(k===1){
+  box(-.085,-.37,.17,.16,.03,'#ff7856',ink);
+  box(-.16,-.24,.32,.59,.1,'#e4fcff',ink);
+  box(-.16,-.08,.32,.24,.02,'#57d5f1',ink);
+ }else{
+  c.beginPath();c.moveTo(-.27,.28);c.quadraticCurveTo(-.38,-.2,.32,-.33);c.quadraticCurveTo(.33,.27,-.27,.28);shape('#93e352',ink);
+  path([-.33,.35,.16,-.16],null,'#28784d');
+ }
+}
+// 同一套矢量绘制函数生成库存图标。
+names.forEach((name,i)=>{
+ const el=document.createElement('div');el.className='chip';
+ el.innerHTML='<i></i><span class="label">'+name+'</span><b id="count'+i+'">0</b>';
+ $('bag').append(el);
+ const tmp=document.createElement('canvas');tmp.width=90;tmp.height=78;
+ const ctx=tmp.getContext('2d');
+ ctx.translate(45,39);ctx.scale(94,94);ctx.rotate(i===0?-.42:.25);
+ drawBadge(ctx,i);
+ el.firstChild.style.background='center/contain no-repeat url('+tmp.toDataURL()+')';
+});
+function drawBadge(ctx,i){const old=c;c=ctx;icon(i);c=old}
+const waves=Array.from({length:320},()=>[random(),random(),random()*6]);
+function water(){
+ const grad=c.createLinearGradient(0,h,w,0);
+ grad.addColorStop(0,'#075b97');grad.addColorStop(.54,'#099fc0');grad.addColorStop(1,'#41d8ce');
+ c.fillStyle=grad;c.fillRect(0,0,w,h);
+ for(const [x,y,a] of waves){
+  const X=x*w+sin(time+a)*9,Y=y*h+cos(time+a)*4;
+  oval(X,Y,12+a*9,2+a,'#b9ffff0b');
+  c.lineWidth=1.6;c.beginPath();c.moveTo(X,Y);c.quadraticCurveTo(X+6,Y+4,X+10,Y);c.quadraticCurveTo(X+15,Y+4,X+20,Y);shape(null,'#e0ffff40');
+ }
+ for(let i=0;i<7;i++)local((time*24+i*37)%(w+250)-80,h*.72+sin(i*4+time*.6)*28,-.2,()=>{
+  oval(0,0,11,4,'#07477450');path([-9,0,-17,-5,-17,5],'#07477450');
+ });
+}
+function deck(t){
+ local(t.x,t.y,0,()=>{
+  c.lineWidth=.028;
+  box(-.5,-.48,1,1.05,.055,'#8e542e','#503b31');
+  for(let i=0;i<3;i++){
+   const y=i*.32-.48;
+   box(-.488,y,.976,.32,.04,['#f3b861','#faca79','#e9a65a'][i], '#955329');
+   path([-.42,y+.05,.42,y+.05],null,'#ffdf94');
+   path([-.23,y+.19,.1,y+.16,.28,y+.19],null,'#cf8841');
+   for(const x of [-.405,.405])oval(x,y+.17,.027,.027,'#805038');
+  }
+ });
+}
+function sailor(){
+ local(player.x,player.y,0,()=>{
+  c.lineWidth=.042;oval(0,.23,.36,.14,'#57312466');
+  for(let x of [-.13,.13]){
+   box(x-.09,.08,.18,.22,.07,ink);
+   oval(x*1.95,.06,.09,.115,'#ffc08b',ink);
+  }
+  box(-.22,-.12,.44,.34,.08,'#fff6e6',ink);
+  box(-.22,.03,.44,.085,0,'#146597');
+  oval(0,-.14,.28,.245,'#ffca8d',ink);
+  for(let x of [-.11,.11])oval(x,-.12,.028,.048,ink);
+  path([-.05,-.04,0,-.018,.05,-.04],null,ink);
+  oval(0,-.35,.265,.19,'#ffad32',ink);
+  oval(0,-.36,.267,.057,'#eb543d');
+  box(-.36,-.34,.72,.105,.05,'#ffda68',ink);
+ });
+}
+function draw(){
+ water();c.save();c.translate(cx,cy);c.scale(s,s);c.lineJoin=c.lineCap='round';
+ c.lineWidth=.023;for(const t of tiles)box(t.x-.58,t.y-.45,1.16,1.18,.19,'#02496050','#b8ffff80');
+ tiles.forEach(deck);
+ if(hook){c.lineWidth=.04;path([player.x,player.y,hook.x,hook.y],null,ink)}
+ for(const q of items){
+  const p=q===hook?.q&&hook.back?hook:q;
+  local(p.x,p.y+.04*sin(time*3+q.angle*8),0,()=>{
+   c.lineWidth=.022;oval(0,.14,.41,.14,'#00557a60','#dcffffaa');
+   local(0,0,q.angle+.12*sin(time*2),()=>icon(q.kind));
+  });
+ }
+ if(hook){c.lineWidth=.055;oval(hook.x,hook.y,.105,.105,null,'white')}
+ sailor();c.restore();
+}
+let last=performance.now();
+function loop(now){
+ const dt=Math.min(.05,(now-last)/1000);last=now;
+ if(!paused)update(dt);
+ draw();requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+</script></html>
