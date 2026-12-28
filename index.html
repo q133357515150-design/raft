@@ -34,45 +34,45 @@ footer{bottom:9px}#tip{font-size:12px;padding:7px 12px}button{min-height:36px}
 .meter{font-size:13px;display:grid;gap:4px;padding:6px 12px}
 .meter span{width:82px;background:#dbccb0;border-radius:5px;overflow:hidden}
 .meter em{display:block;height:6px;background:var(--color)}
-#tools{position:absolute;bottom:68px;left:0;width:100%;justify-content:center}
-#tools button{flex-direction:column;gap:2px;padding:7px 13px}
-#tools span{font-size:11px;font-weight:600;color:#486175}
-#tools .ready{background:#9cf4bb}
-@media(max-width:540px){header{flex-wrap:wrap}#bag{order:3;width:100%;justify-content:center}#hud{margin-top:7px}.meter span{width:62px}}
-@media(max-width:760px),(max-height:500px){#tools{bottom:46px}#tools button{padding:4px 6px}.meter{font-size:11px;padding:4px 8px}.meter span{width:60px}#hud{margin-top:6px}}
+
+
+
+
+@media(max-width:540px){header{flex-wrap:wrap}#hud{margin-top:7px}.meter span{width:62px}}
+@media(max-width:760px),(max-height:500px){.meter{font-size:11px;padding:4px 8px}.meter span{width:60px}#hud{margin-top:6px}}
 #day{font-variant-numeric:tabular-nums;font-size:13px;background:#ffce6b}
 header>section:last-child{white-space:nowrap}
 @media(max-width:980px){.label,small{display:none}}
-@media(max-width:680px){header{flex-wrap:wrap}#bag{order:3;width:100%;justify-content:center}}
+@media(max-width:680px){header{flex-wrap:wrap}}
 @media(max-height:480px) and (min-width:540px){
- #bag{order:0;width:auto}.chip{padding:3px 6px}#day{font-size:11px}
+ .chip{padding:3px 6px}#day{font-size:11px}
  #hud{margin-top:4px}.meter span{width:50px}
 }
-@media(max-width:360px){#bag .chip{padding:5px 4px}#bag i{width:24px}#tools button{padding:3px}#tip{font-size:11px}}
+@media(max-width:360px){#tip{font-size:11px}}
 #port{position:fixed;inset:0;background:#052f49aa;pointer-events:auto;display:grid;place-items:center;z-index:2}
 #panel{background:#fff5db;border:3px solid #11374b;border-radius:22px;width:min(430px,96vw);max-height:94dvh;overflow:auto;touch-action:pan-y;padding:12px;font-size:14px}
 #panel *{touch-action:pan-y}
 #panel header{position:sticky;top:-12px;background:#fff5db;padding:6px 0;z-index:1}
 #panel button{padding:8px;font-size:14px;min-height:42px;box-shadow:0 2px #1234}
-#panel .gold,#voyage{background:#ffca65}
+#panel .gold{background:#ffca65}
 #choices{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
 #note{color:#006552;min-height:22px;margin:8px 0}
 #chart{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;grid-column:1/-1}
 #chart button{background:#198aa9;color:white;height:clamp(42px,7vh,62px);border-width:1px}
 #chart .lit{background:#91daca;color:#123}
 #chart .here{background:#ffc059;color:#123}
-#track{height:24px;border-radius:12px;background:#134358;position:relative;margin:20px 0}
-#track div,#track b{position:absolute;height:100%;border-radius:10px;background:#53dba0}
-#track b{background:#ffbc43;width:7px}
-#tools{gap:4px}
-@media(max-width:520px){#tools button{font-size:12px;padding:5px 3px;min-width:17vw}#tools span{font-size:10px}#bag .chip{padding:4px 6px}#bag i{width:23px}}
-@media(max-width:350px){#tools button{font-size:11px;padding:4px 2px}#tools span{font-size:9px}}
+
+
+
+
+
+
 @media(max-height:470px) and (orientation:landscape){
- #tools{bottom:8px;width:auto;left:50%;transform:translateX(-50%);flex-wrap:nowrap;white-space:nowrap}
+ 
  footer{bottom:64px}#tip{font-size:11px;padding:4px 9px}
- #tools button{min-width:68px}
+ 
 }
-@media(max-width:380px){#bag .chip{padding:4px}#bag i{width:20px}}
+
 #joy,#aim{position:fixed;pointer-events:none;border:2px solid #fff9;border-radius:50%;box-shadow:0 1px 6px #0035}
 #joy{left:4vw;bottom:16%;width:86px;height:86px;background:#06263850}
 #joy div{background:#fff9;width:34px;height:34px;border-radius:50%;margin:24px}
@@ -83,13 +83,13 @@ header>section:last-child{white-space:nowrap}
 #hud{position:absolute;top:64px;left:14px;flex-direction:column}
 #hud .meter{background:#062439bc;color:white;border:none;box-shadow:none;font-size:11px;padding:4px 8px}
 #hud .meter span{width:62px}
-#tools{gap:6px}
-#tools button{background:#072d42e8;border:1px solid #b7ece6;color:white}
-#tools button span{color:#aed7db}
-#tools button.ready,#tools #voyage{background:#ffe2a0;color:#15364c}
-#tools button.ready span,#tools #voyage span{color:#5c4620}
+
+
+
+
+
 #tip{font-size:12px;pointer-events:none}
-@media(max-height:500px){#hud{top:43px;left:8px;gap:3px}#joy{height:72px;width:72px;bottom:10%}#joy div{margin:17px}#cast{bottom:10%;width:60px;height:60px}.brand{font-size:18px}#tools button{min-width:62px}}
+@media(max-height:500px){#hud{top:43px;left:8px;gap:3px}#joy{height:72px;width:72px;bottom:10%}#joy div{margin:17px}#cast{bottom:10%;width:60px;height:60px}.brand{font-size:18px}}
 @media(max-width:680px) and (orientation:portrait){#hud{top:88px;flex-direction:row;left:50%;transform:translateX(-50%);white-space:nowrap}#joy,#cast{bottom:22%}}
 @media(max-width:540px) and (orientation:landscape){#joy,#cast{bottom:23%}}
 #turn{position:fixed;inset:0;z-index:8;display:grid;place-items:center;background:#032c46b8;padding:16px}
@@ -101,28 +101,28 @@ body.mobile #full{display:flex}
 :root{--safeX:max(8px,env(safe-area-inset-left),env(safe-area-inset-right));--safeB:max(8px,env(safe-area-inset-bottom));--safeT:max(6px,env(safe-area-inset-top))}
 @media(orientation:landscape){
  .mobile main{padding:var(--safeT) var(--safeX) var(--safeB)}
- .mobile main>header,.mobile #bag,.mobile main>header>section{flex-wrap:nowrap;gap:4px}
- .mobile #bag{order:0;width:auto}
+ .mobile main>header,.mobile main>header>section{flex-wrap:nowrap;gap:4px}
+ 
  .mobile #hud{left:var(--safeX);top:calc(var(--safeT) + 40px);gap:3px}
  .mobile #joy{left:calc(var(--safeX) + 2vw);bottom:calc(var(--safeB) + 6vh);width:76px;height:76px}
  .mobile #joy div{margin:19px}
  .mobile #cast{right:calc(var(--safeX) + 2vw);bottom:calc(var(--safeB) + 6vh);width:66px;height:66px}
- .mobile #tools{bottom:var(--safeB);flex-wrap:nowrap;white-space:nowrap;gap:4px;left:50%;transform:translateX(-50%);width:auto}
- .mobile #tools button{min-width:0;width:clamp(59px,9vw,88px);padding:4px 1px;min-height:46px;font-size:12px}
- .mobile #tools span{font-size:10px}
+ 
+ 
+ 
  .mobile footer{bottom:calc(var(--safeB) + 54px)}
  .mobile #tip{font-size:11px;padding:4px 9px}
  .mobile #panel{max-height:calc(100dvh - var(--safeT) - var(--safeB))}
  .mobile #full,.mobile #pause{min-width:40px;min-height:40px;padding:4px 7px;font-size:12px}
  .mobile .label{display:none}
- .mobile #bag .chip{padding:4px 6px;gap:3px}
- .mobile #bag i{width:23px}
- .mobile #bag b{font-size:14px}
+ 
+ 
+ 
  .mobile #day{padding:5px;font-size:11px}
 }
 @media(orientation:landscape) and (max-width:650px){
  .mobile .brand{display:none}
- .mobile #bag .chip{padding:4px 3px}
+ 
  .mobile #joy,.mobile #cast{bottom:calc(var(--safeB) + 40px);width:56px;height:56px}
  .mobile #joy div{margin:9px}
  .mobile #hud .meter{padding:2px 4px;font-size:10px}
@@ -142,15 +142,50 @@ body.mobile #full{display:flex}
 .record{text-align:center;padding:7px;border-radius:12px;background:#42617a;color:#c2d9df;font-size:12px}
 .record.known{background:#134961;color:#fff4bf}
 .record canvas{position:static;width:100%;height:40px;object-fit:contain}
+#openPack,#menu{min-height:40px;padding:6px 11px;font-size:13px}
+#openPack{background:#ffcc65}
+#attack,#cancelBuild{position:absolute;right:calc(var(--safeX) + 2vw);bottom:calc(var(--safeB) + 6vh + 80px);background:#ff9868;font-size:12px;padding:8px;width:68px;min-height:48px;flex-direction:column;gap:1px}
+#cancelBuild{background:#fff5dd}
+#attack.ready{background:#ff573d;color:white}
+.mobile footer,footer{bottom:var(--safeB)}
+#panel.pack{width:min(760px,95vw);padding:9px 14px 14px}
+#panel.pack header{top:-10px;gap:8px;flex-wrap:nowrap}
+#panel.pack #heading{font-size:16px}
+#tabs{display:flex;gap:4px}
+#panel #tabs button,#panel #close{min-height:36px;padding:5px 12px;border-radius:10px}
+#panel #tabs .gold{background:#113c50;color:#fff8de}
+.pack #choices{grid-template-columns:repeat(3,minmax(0,1fr))}
+.pack #note{font-size:12px;margin:5px 0;min-height:16px}
+#panel.inventory #stock,#panel.inventory #note{display:none}
+#inventoryBody{display:grid;grid-template-columns:minmax(0,1fr) 30%;gap:12px;margin-top:5px}
+#slots{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;align-content:start;max-height:calc(90dvh - 90px - var(--safeB));overflow:auto;padding:1px 2px 5px}
+#panel .slot{position:relative;display:flex;flex-direction:column;gap:0;height:74px;min-width:0;border:2px solid #bcae8d;background:#f5e6bf;border-radius:11px;padding:4px;font-size:11px}
+#panel .slot.selected{background:#ffdb83;border-color:#b4721b}
+.slot strong{position:absolute;right:3px;top:3px;background:#173e50;color:white;border-radius:9px;padding:1px 5px;font-size:11px}
+#slots canvas,#detail canvas{position:static;width:48px;height:44px}
+#detail{padding:10px;background:#10394d;color:#fff6db;border-radius:14px;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;gap:6px;font-size:12px}
+#detail b{font-size:15px}
+#detail p{margin:2px 0;line-height:1.5}
+#detail button{color:#15354b;width:100%}
+@media(max-height:365px),(max-width:650px){
+ #panel.pack{padding:5px 9px 8px}
+ #panel.pack header{top:-6px}
+ #panel .slot{height:64px;font-size:10px;padding:1px}
+ #slots{grid-template-columns:repeat(4,minmax(0,1fr));max-height:calc(94dvh - 74px - var(--safeB))}
+ #detail{padding:6px;gap:3px}
+ #panel #tabs button,#panel #close{padding:5px 8px;font-size:12px}
+ #attack,#cancelBuild{bottom:calc(var(--safeB) + 105px);width:58px}
+}
+@media(max-width:490px){#panel.pack #heading{display:none}#panel.pack header{flex-wrap:wrap}#slots{grid-template-columns:repeat(3,minmax(0,1fr))}.pack #choices{grid-template-columns:1fr 1fr}}
 </style>
 <canvas id="sea"></canvas>
 <main><div id="nav" hidden></div><button id="use" hidden></button><div id="reel" hidden>按住收线<div id="lineFill"></div></div><div id="aim"></div><div id="joy"><div></div></div><button id="cast">抛钩</button>
 <header><div class="brand chip">Raft</div>
-<section id="bag"></section><section><div class="chip" id="day"></div><button id="full">全屏</button><button id="pause" aria-label="暂停">❚❚</button></section></header>
+<section><div class="chip" id="day"></div><button id="menu">菜单</button><button id="openPack">背包</button><button id="full">全屏</button><button id="pause" aria-label="暂停">❚❚</button></section></header>
 <div id="hud"></div>
-<section id="tools"></section><footer><div id="tip"></div></footer>
+<button id="attack" hidden>攻击</button><button id="cancelBuild" hidden>取消</button><footer><div id="tip"></div></footer>
 <div id="veil" hidden><article><h2 id="title"></h2><p id="summary"></p><button id="resume">继续航行</button></article></div>
-<div id="port" hidden><div id="panel"><header><b id="heading"></b><button id="close">回木筏</button></header><div id="stock"></div><div id="content"></div><div id="note"></div><div id="choices"></div></div></div>
+<div id="port" hidden><div id="panel"><header><b id="heading"></b><div id="tabs" hidden></div><button id="close">关闭</button></header><div id="stock"></div><div id="content"></div><div id="note"></div><div id="choices"></div></div></div>
 </main>
 <div id="turn" hidden><article><h2>横屏玩 Raft</h2><p id="turnHint">点下方按钮尝试自动横屏，也可以直接把手机横过来。等待期间游戏暂停。</p><button id="enterWide">进入横屏</button></article></div>
 <script>
@@ -164,7 +199,7 @@ let w,h,cx,cy,time=0,hook=null,goal=null,paused=false,ended=false,until=0;
 const dist=(a,b)=>hypot(a.x-b.x,a.y-b.y);
 const tile=p=>tiles.find(t=>Math.round(p.x)==t.x&&Math.round(p.y)==t.y);
 function notify(msg,duration=2){$('tip').textContent=msg;until=time+duration}
-function refresh(){bag.forEach((v,i)=>$('count'+i).textContent=v)}
+function refresh(){if(!$('port').hidden)stock()}
 function pause(stop=true){
  if(!$('port').hidden)return;
  resetInput();paused=stop;keys.clear();$('veil').hidden=!stop;
@@ -201,11 +236,6 @@ const stats=[100,100,100],meters=[];
  el.style.setProperty('--color',['#ed634c','#ffad32','#27b5da'][i]);
  $('hud').append(el);meters.push(el);
 });
-function action(fn){
- const btn=document.createElement('button');$('tools').append(btn);
- btn.onclick=()=>{if(!paused){fn();refresh();display();save()}};
- return btn;
-}
 function pay(cost){
  if(cost.some((n,i)=>n>bag[i])){notify('材料不足，继续打捞');return false}
  cost.forEach((n,i)=>bag[i]-=n);return true;
@@ -215,25 +245,7 @@ const machines=[
  {name:'净水器',recipe:'2木 2塑 1叶',cost:[2,2,1],start:'舀海水',use:'喝淡水',stat:2},
  {name:'烤架',recipe:'2木 1塑 2叶',cost:[2,1,2],start:'烤鱼',use:'吃烤鱼',stat:1}
 ];
-for(const m of machines){
- m.done=null;
- m.btn=action(()=>{
-  if(!m.built){if(pay(m.cost)){m.built=true;notify(m.name+' 已就绪')}return}
-  if(m.done===null){
-   if(m.stat===1)return cookMenu();
-   m.done=time+4;
-  }else if(time>=m.done){
-   const [f,d]=m.stat===1?food(L.meal):[0,50];
-   stats[1]=Math.min(100,stats[1]+f);stats[2]=Math.min(100,stats[2]+d);
-   stats[0]=Math.min(100,stats[0]+6);m.done=null;notify(m.use+' · 恢复体力');
-  }
- });
-}
-function label(btn,name,detail,ready=false){
- const html=name+'<span>'+detail+'</span>';
- if(btn.innerHTML!==html)btn.innerHTML=html;
- btn.classList.toggle('ready',ready);
-}
+for(const m of machines)m.done=null;
 let building=false,spear=false,shark=null,nextRaid=64,hits=0;
 const dirs=[[1,0],[-1,0],[0,1],[0,-1]];
 const around=t=>dirs.map(([x,y])=>({x:t.x+x,y:t.y+y}));
@@ -245,21 +257,18 @@ function sites(){
  }
  return [...free.values()];
 }
-const buildBtn=action(()=>{
- if(shark){notify('先击退鲨鱼再扩建');return}
- if(building){building=false;return}workshop();
-});
-const spearBtn=action(()=>{
- if(!spear){if(pay([3,0,1])){spear=true;L.weapon='木矛';L.dur=15;L.level=0;notify('已装备木矛')}return}
- strike();
-});
+$('attack').onclick=()=>{if(!paused&&spear){strike();display();save()}};
+$('cancelBuild').onclick=()=>{building=false;display();notify('已取消建造')};
+$('openPack').onclick=()=>{if(!paused)inventory()};
+$('menu').onclick=()=>{if(!paused)hub()};
 function strike(){
  if(!spear||!shark||(shark.eta>5&&L.weapon!=='弓箭')){notify('等鲨鱼靠近木筏');return}
  if(time<shark.cool)return;
  swing=time+.27;shark.cool=time+.35;
  shark.hp-=gear[L.weapon][0]+L.level;
  tone(145,.18,.08,'triangle');
- if(--L.dur<=0){spear=false;notify('武器损坏，请重新制作')}
+ L.armory[L.weapon].dur=--L.dur;
+ if(L.dur<=0){delete L.armory[L.weapon];spear=false;notify('武器损坏，请重新制作')}
  if(shark.hp<=0){
   L.gold+=shark.giant?6:2;
   shark=null;hits++;notify(spear?'击退成功 · 获得金币':'击退成功 · 武器损坏');nextRaid=time+interval();tone(760,.35);
@@ -310,33 +319,45 @@ function raid(dt){
 function display(){
  const text='第 '+day()+' 天 · '+(storm()?'风暴':time%60<37?'白昼':'夜晚');
  if($('day').textContent!==text)$('day').textContent=text;
- label(buildBtn,building?'取消':'建造',building?'选位置':'扩建种植',building);
- label(spearBtn,spear?L.weapon:'制长矛',spear?(shark?'攻击 '+shark.hp+'血':'耐久 '+L.dur):'3木 1叶',spear&&shark&&(shark.eta<=5||L.weapon==='弓箭'));
+ $('attack').hidden=!spear||building!==false;
+ $('cancelBuild').hidden=!building;
+ if(spear){
+  const name='攻击 · '+(shark?shark.hp+'血':L.dur);
+  if($('attack').textContent!==name)$('attack').textContent=name;
+  $('attack').classList.toggle('ready',!!shark&&(shark.eta<=5||L.weapon==='弓箭'));
+ }
  stats.forEach((v,i)=>{
   const number=meters[i].querySelector('strong');
-  if(+number.textContent!==Math.ceil(v))number.textContent=Math.ceil(v);
+  const value=i===1&&v<100?Math.min(99,Math.ceil(v)):Math.ceil(v);
+  if(+number.textContent!==value)number.textContent=value;
   meters[i].querySelector('em').style.width=v+'%';
  });
- for(const m of machines){
-  const busy=m.done!==null,ready=busy&&time>=m.done;
-  label(m.btn,!m.built?'制作'+m.name:ready?m.use:busy?'加工中':m.start,
-    !m.built?m.recipe:ready?(m.stat===1?titleOf(L.meal):'恢复 50'):busy?Math.ceil(m.done-time)+' 秒':m.stat===1?'1 鲜鱼':'海水免费',ready);
- }
 }
 function finish(msg){
  ended=true;save();pause();$('title').textContent=msg;$('resume').textContent='重新出海';
 }
-function survive(dt){
- dt*=1+Math.min(.55,time/900);
- // 仅放慢饱食和水分消耗，保留缺水、饥饿时的生命损失速度。
- const drain=dt*.30;
- stats[1]=Math.max(0,stats[1]-drain*.88);
- stats[2]=Math.max(0,stats[2]-drain*1.12);
- if(!stats[1]||!stats[2])stats[0]=Math.max(0,stats[0]-dt*4);
+// 只对实际位移计费。满饱食保护及回血用游戏时间，不乘难度系数。
+function survive(dt,moved){
+ const factor=1+Math.min(.55,time/900);
+ if(moved){
+  const rate=.264*factor;
+  const elapsed=time-L.fullUntil;
+  const active=stats[1]<100?dt:elapsed<1e-8?0:Math.min(dt,elapsed);
+  stats[1]=Math.max(0,stats[1]-active*rate);
+  stats[2]=Math.max(0,stats[2]-dt*rate*.6);
+ }
+ if(!stats[1]||!stats[2])stats[0]=Math.max(0,stats[0]-dt*factor*4);
+ if(stats[1]===100&&stats[0]>0&&stats[0]<100){
+  L.healTime+=dt;
+  if(L.healTime>=1-1e-9){
+   L.healTime=Math.max(0,L.healTime-1);
+   stats[0]=Math.min(100,stats[0]+1);
+  }
+ }else L.healTime=0;
  display();
  if(!stats[0])finish('体力耗尽');
 }
-const logbook={ore:0,coral:0,gold:0,maps:0,visits:0,catches:0,rare:0,quest:0,
+const logbook={pantry:{},armory:{},healTime:0,fullUntil:60,ore:0,coral:0,gold:0,maps:0,visits:0,catches:0,rare:0,quest:0,
  offer:0,taskDay:0,shop:0,trip:null,fish:null,tripAt:0,spot:0,bottle:0,mission:null};
 const L=logbook;
 Object.assign(L,{weapon:'木矛',dur:15,level:0,look:0,coat:0,sound:false,stormAt:48,stormEnd:0});
@@ -345,26 +366,145 @@ const storm=()=>time<L.stormEnd;
 const gear={
  木矛:[1,15,3,1,0],弓箭:[1,24,4,3,1],鱼叉:[2,20,3,2,2],金属长矛:[3,32,2,1,5]
 };
-function arsenal(){
- page('武器与升级','<p>已装备 '+(spear?L.weapon+' · 耐久 '+L.dur+' · 强化 +'+L.level:'无')+'</p>高级装备需工作台，新武器替换旧武器。');
+// 库存只保存数量和物品类型，面板在打开时读取当前存档中的材料与渔获。
+const provisions={淡水:[0,50],土豆:[40,0],西瓜:[18,38],椰子:[25,25],鲜椰汁:[0,12],补给餐:[100,100]};
+function put(name,n=1){L.pantry[name]=(L.pantry[name]||0)+n}
+function eat(f,d){
+ const prior=stats[1];
+ stats[1]=Math.min(100,prior+f);stats[2]=Math.min(100,stats[2]+d);
+ if(prior<100&&stats[1]===100){L.fullUntil=time+60;L.healTime=0}
+}
+function completeMeals(){
+ for(const m of machines){
+  if(m.done===null||time<m.done)continue;
+  if(m.stat===1)put('烤'+titleOf(L.meal));else put('淡水');
+  m.done=null;notify(m.name+' · 已放入背包');
+ }
+}
+function packPage(index){
+ page('背包');$('panel').classList.add('pack');
+ $('tabs').hidden=false;$('tabs').replaceChildren();
+ ['物品','制作','建造','装备'].forEach((name,i)=>choice(name,[inventory,craft,workshop,arsenal][i],i===index,$('tabs')));
+}
+function itemArt(type,id){
+ const pic=document.createElement('canvas');pic.width=120;pic.height=110;
+ const old=c;c=pic.getContext('2d');c.translate(60,54);c.scale(111,111);
+ c.lineWidth=.035;c.lineCap='round';c.lineJoin='round';
+ if(typeof type==='number'){c.rotate(type===0?-.42:.18);icon(type)}
+ else if(type==='鱼'||type==='熟鱼'){
+  const j=id%10,l=id<0?.25:lengths[j]*.77,h=id<0?.13:heights[j]*1.35;
+  const tint=type==='熟鱼'?'#e58a36':id<0?'#c2c2a3':id>=10?'#4bf4cb':'#'+fishColors[j].toString(16).padStart(6,'0');
+  path([-l*.55,0,-l-.12,-.15,-l-.12,.15],tint,ink);
+  oval(.02,0,l,h,tint,ink);oval(l*.66,-.025,.026,.026,ink);
+  if(type==='熟鱼')for(let x of [-.1,0])path([x,-h*.45,x+.06,h*.45],null,'#8f5029');
+  if(id>=10)path([.24,-.4,.28,-.31,.37,-.27,.28,-.23,.24,-.14,.2,-.23,.11,-.27,.2,-.31],'#ffdc30',ink);
+ }else if(type==='矿石')path([-.32,.19,-.23,-.21,.08,-.34,.32,-.04,.2,.24,-.13,.3],'#47ccce',ink);
+ else if(type==='珊瑚'){
+  c.lineWidth=.085;for(const s of [-1,1])path([0,.28,0,-.26,0,.05,s*.21,-.02,s*.24,-.2],null,'#ed755b');
+ }else if(type==='金币'){oval(0,0,.27,.27,'#ffbe29',ink);oval(0,0,.18,.18,null,'#fff098')}
+ else if(type==='淡水'||type==='鲜椰汁'){
+  path([-.23,-.24,.23,-.24,.16,.3,-.16,.3],type==='淡水'?'#6ad8ff':'#fdf4bb',ink);path([0,.06,.08,-.34,.21,-.39],null,ink);
+ }else if(type==='西瓜')path([-.32,.22,0,-.32,.32,.22],'#ff6956','#328252');
+ else if(type==='土豆'||type==='椰子'||type==='补给餐'){
+  oval(0,.05,.3,type==='椰子'?.29:.19,type==='土豆'?'#f5b95c':type==='椰子'?'#b77542':'#ff9150',ink);
+  for(let i=-1;i<2;i++)oval(i*.11,.01,.025,.028,ink);
+ }else if(type==='藏宝图'){box(-.29,-.24,.58,.48,.04,'#fff5c2',ink);path([-.11,-.12,.11,.12,0,0,.11,-.12,-.11,.12],null,'#aa4932')}
+ else if(type==='漂流瓶'){icon(1);box(-.11,-.09,.2,.25,.02,'#ffdc8a',ink)}
+ else if(gear[type]){
+  c.rotate(.72);box(-.035,-.27,.07,.66,.03,'#ba743e',ink);
+  path([-.11,-.2,0,-.42,.11,-.2],type==='木矛'?'#e8a54c':'#a9c8cf',ink);
+  if(type==='弓箭')path([0,-.32,.21,0,0,.31],null,ink);
+  if(type==='鱼叉')path([-.16,-.32,-.12,-.13,.12,-.13,.16,-.32],null,ink);
+ }else{
+  box(-.3,-.15,.6,.43,.055,type==='净水器'?'#7bcde3':'#ee8557',ink);
+  for(let i=-1;i<=1;i++)path([i*.15,-.24,i*.15+.06,-.34],null,ink);
+ }
+ c=old;return pic;
+}
+function inventory(){
+ completeMeals();packPage(0);$('panel').classList.add('inventory');
+ $('content').innerHTML='<div id="inventoryBody"><div id="slots"></div><div id="detail"></div></div>';
+ let first;
+ function slot(name,count,type,desc,cta,fn,id){
+  const btn=choice('',()=>{
+   $('slots').querySelector('.selected')?.classList.remove('selected');btn.classList.add('selected');
+   const box=$('detail');box.replaceChildren(itemArt(type,id));
+   const title=document.createElement('b'),p=document.createElement('p');
+   title.textContent=name+' × '+count;p.textContent=desc;box.append(title,p);
+   if(fn)choice(cta,fn,true,box);
+  },false,$('slots'));
+  btn.className='slot';btn.title=name;
+  const amount=document.createElement('strong');amount.textContent=count;
+  btn.append(itemArt(type,id),name.replace('闪光·','✦'),amount);
+  first??=btn;
+ }
+ for(const [name,count] of Object.entries(L.pantry)){
+  if(count<=0)continue;
+  const id=Array.from({length:21},(_,i)=>i-1).find(i=>'烤'+titleOf(i)===name);
+  const [f,d]=provisions[name]||food(id);
+  slot(name,count,id===undefined?name:'熟鱼','饱食 +'+f+' · 水分 +'+d+'。当前 '+Math.floor(stats[1])+' / '+Math.floor(stats[2]),
+    f?'食用':'饮用',()=>{
+     if((!f||stats[1]>=100)&&(!d||stats[2]>=100))return $('detail').querySelector('p').textContent='已经补满了';
+     L.pantry[name]--;eat(f,d);inventory();
+    },id);
+ }
+ ['木板','塑料','叶子'].forEach((n,i)=>slot(n,bag[i],i,['制作工具、铺设地板','制作净水器、收集网','制作工具、种植作物'][i],'查看制作',craft));
+ for(const [name,count,desc] of [['矿石',L.ore,'工作台与高级武器'],['珊瑚',L.coral,'商船来访时可以出售'],['金币',L.gold,'交易或强化武器']])
+  slot(name,count,name,desc,name==='矿石'?'查看建造':'打开菜单',name==='矿石'?workshop:hub);
+ for(let i=-1;i<20;i++){
+  const n=i<0?legacyFish():L.fishBag[i];
+  if(n)slot(titleOf(i),n,'鱼','烹饪后饱食 +'+food(i)[0]+' · 水分 +'+food(i)[1],machines[1].built?'选择烹饪':'制作烤架',()=>machines[1].built&&machines[1].done===null?cookMenu():craft(),i);
+ }
+ if(L.bottle)slot('漂流瓶',1,'漂流瓶','打开后获得藏宝图与委托','前往菜单',hub);
+ if(L.maps)slot('藏宝图',L.maps,'藏宝图','标记宝藏岛','打开海图',chart);
+ for(const m of machines)if(m.built)slot(m.name,1,m.name,'在制作页加工，完成后自动入包。','使用',craft);
+ for(const [name,v] of Object.entries(L.armory))slot(name,1,name,'耐久 '+v.dur+' · 强化 +'+v.level,'查看装备',arsenal);
+ first.onclick();
+}
+function craft(){
+ completeMeals();packPage(1);info('加工需要 4 秒。关闭背包后计时，成品自动入包。');
+ for(const m of machines){
+  choice(!m.built?'制作'+m.name+' · '+m.recipe:m.done!==null?m.name+' · 剩 '+Math.ceil(m.done-time)+' 秒':m.stat===1?'烤架 · 选鱼':'净水器 · 制水',()=>{
+   if(!m.built){
+    if(!pay(m.cost))return info('材料不足');
+    m.built=true;craft();info(m.name+' 已制作');return;
+   }
+   if(m.done!==null)return info('关闭背包继续加工');
+   if(m.stat===1)return cookMenu();
+   m.done=time+4;leave();notify('净水中 · 4 秒后入包');
+  },true);
+ }
  for(const [name,[damage,dur,wood,leaf,ore]] of Object.entries(gear)){
-  choice(name+' · '+damage+' 伤 '+wood+'木'+leaf+'叶'+ore+'矿',()=>{
+  choice(L.armory[name]?name+' · 查看装备':name+' · '+wood+'木 '+leaf+'叶 '+ore+'矿',()=>{
+   if(L.armory[name])return arsenal();
    if(name!=='木矛'&&!has('工作台'))return info('请先建造工作台');
    if(ore>L.ore||wood>bag[0]||leaf>bag[2])return info('材料不足');
    L.ore-=ore;bag[0]-=wood;bag[2]-=leaf;
-   L.weapon=name;L.dur=dur;L.level=0;spear=true;arsenal();info('已装备 '+name);
+   L.armory[name]={dur,level:0};equip(name);arsenal();info('已装备 '+name);
   });
  }
+}
+function equip(name){
+ const v=L.armory[name];spear=!!v;
+ if(v){L.weapon=name;L.dur=v.dur;L.level=v.level}
+}
+function arsenal(){
+ packPage(3);
+ info(spear?'已装备 '+L.weapon+' · 伤害 '+(gear[L.weapon][0]+L.level)+' · 耐久 '+L.dur+' · 强化 +'+L.level:'选择武器装备，或前往制作页');
+ for(const [name,v] of Object.entries(L.armory)){
+  const active=spear&&name===L.weapon;
+  choice((active?'卸下 ':'装备 ')+name+' · '+v.dur+'/'+gear[name][1],()=>{equip(active?null:name);arsenal()},active);
+ }
+ if(!spear){choice('制作武器',craft);return}
  choice('修理 · 2 木',()=>{
-  if(!spear||bag[0]<2)return info('需要武器和 2 木');
-  bag[0]-=2;L.dur=gear[L.weapon][1];arsenal();
+  if(L.dur===gear[L.weapon][1])return info('耐久已满');
+  if(bag[0]<2)return info('需要 2 木');
+  bag[0]-=2;L.armory[L.weapon].dur=L.dur=gear[L.weapon][1];arsenal();
  });
  choice('强化 · 3 矿 6 金',()=>{
-  if(!spear||!has('工作台')||L.level>=2||L.ore<3||L.gold<6)return info('需武器、工作台、3 矿和 6 金，最高 +2');
-  L.ore-=3;L.gold-=6;L.level++;arsenal();
+  if(!has('工作台')||L.level>=2||L.ore<3||L.gold<6)return info('需工作台、3 矿和 6 金，最高 +2');
+  L.ore-=3;L.gold-=6;L.armory[L.weapon].level=++L.level;arsenal();
  });
- choice('返回日志',hub);
- info('弓箭可提前射击，鱼叉额外提升海钓收获');
 }
 const skins=['#ffca8d','#925236','#d28b62'],coats=['#146597','#cd3953','#4b9970','#804abf'];
 function wardrobe(){
@@ -400,8 +540,6 @@ function music(){
   tone(440*2**((pitch-69)/12),.68,.024,'triangle');
  }
 }
-const voyage=action(()=>hub());
-voyage.id='voyage';
 let lastSave=0,saveOK=true;
 const saveKey='drift-log-v2';
 // 只保存数据。重载时恢复鲨鱼与地板的引用，不保存 DOM 和指针状态。
@@ -422,6 +560,8 @@ function restore(){
   ({time,total,hits,spear,nextRaid,shark}=d);
   for(const [arr,values] of [[tiles,d.tiles],[stats,d.stats],[bag,d.bag]])arr.splice(0,arr.length,...values);
   Object.assign(player,d.player);Object.assign(L,d.L);
+  if(spear)L.armory[L.weapon]={dur:L.dur,level:L.level};
+  if(d.L.fullUntil===undefined)L.fullUntil=stats[1]===100?time+60:0;
   d.machines.forEach((m,i)=>Object.assign(machines[i],m));
   if(shark)shark.t=tile(shark.t);
   refresh();pause();$('title').textContent='欢迎回来 · 第 '+day()+' 天';
@@ -447,14 +587,15 @@ function tickWorld(dt){
  if(time>=L.offer){
   L.offer=time+35;
   L.shop=time+14;L.bottle=1;
-  if(time>2&&!driving&&!ashore())notify('发现商船与漂流瓶 · 打开航海',3);
+  if(time>2&&!driving&&!ashore())notify('发现商船与漂流瓶 · 打开菜单',3);
  }
- label(voyage,'航海',L.trip?'继续探索':time<L.shop?'商船来访':'探索钓鱼',true);
+ completeMeals();
 }
 function stock(){
  $('stock').textContent='木 '+bag[0]+' · 塑 '+bag[1]+' · 叶 '+bag[2]+' · 鱼 '+bag[3]+' ｜ 矿 '+L.ore+' · 珊瑚 '+L.coral+' · 金 '+L.gold;
 }
 function page(title,info=''){
+ $('panel').classList.remove('pack','inventory');$('tabs').hidden=true;
  resetInput();paused=true;keys.clear();$('port').hidden=false;
  $('heading').textContent=title;$('content').innerHTML=info;$('choices').replaceChildren();
  $('note').textContent=saveOK?'':'浏览器禁止本地存档';stock();
@@ -463,7 +604,7 @@ function page(title,info=''){
 function choice(name,fn,hot=false,parent=$('choices')){
  const btn=document.createElement('button');btn.textContent=name;
  if(hot)btn.className='gold';
- parent.append(btn);btn.onclick=()=>{fn();refresh();stock();save()};
+ parent.append(btn);btn.onclick=()=>{fn();refresh();save()};
  return btn;
 }
 function leave(){
@@ -471,17 +612,16 @@ function leave(){
 }
 $('close').onclick=leave;
 function info(msg){$('note').textContent=msg}
-const places=['椰湾岛','沉船遗址','珊瑚深潜','藏宝海湾'];
+
 function hub(){
  page('航海日志','<p>第 '+day()+' 天 · '+score()+' 分 · 打捞 '+total+' 件</p>');
- choice('建造工坊',workshop,true);
- choice('武器升级',arsenal);
+ choice('打开背包',inventory,true);
  choice('船员换装',wardrobe);
  choice(L.sound?'关闭音乐音效':'开启音乐音效',()=>{L.sound=!L.sound;unlock();tone(588);hub()});
  if(L.trip)choice('继续探索',explore,true);
  else{
   choice('海图与航向',chart,true);choice('搜索沉船',()=>startTrip(1));
-  choice('下潜找矿',()=>startTrip(2));
+  
   
  }
  choice('鱼类图鉴',fishBook,true);
@@ -496,7 +636,7 @@ function hub(){
 }
 // 价格依次是木板、塑料、叶子和矿石。二层建在现有地板上方。
 const plans={
- 地板:[2,0,0,0,'向外扩展'],围栏:[1,0,1,0,'抵一次啃咬'],小屋:[4,2,3,0,'休息回血'],
+ 地板:[2,0,0,0,'向外扩展'],围栏:[1,0,1,0,'抵一次啃咬'],小屋:[4,2,3,0,'抵挡风暴伤害'],
  风帆:[2,1,4,0,'加速遇岛'],船锚:[2,2,0,1,'停留海域'],储物箱:[2,2,0,0,'分开存取'],
  收集网:[1,2,3,0,'自动打捞'],工作台:[3,2,0,1,'解锁科技'],菜圃:[2,0,2,0,'种植食物'],
  楼梯:[3,0,0,1,'通往二层'],二层平台:[3,1,0,1,'二层种植']
@@ -508,14 +648,15 @@ function spots(){
  return tiles.filter(t=>!t.house&&!t.helm);
 }
 function workshop(){
- if(ashore()||driving){notify('回到甲板再建造');info('回到甲板再建造');return}
+ packPage(2);
+ if(ashore()||driving)return info('回到甲板再建造');
  if(shark)return info('先击退鲨鱼');
- page('建造工坊','<p>选图纸，再点绿色加号。点击建筑可操作。</p>');
+ info('选择图纸后，点击绿色加号放置。');
  for(const [name,[wood,plastic,leaf,ore,use]] of Object.entries(plans)){
   const cost=[wood,plastic,leaf,ore].map((v,i)=>v?v+'木塑叶矿'[i]:'').join('');
   choice(name+' · '+use+' '+cost,()=>{
    if(['楼梯','二层平台'].includes(name)&&!has('工作台'))return info('需要工作台');
-   if(wood>bag[0]||plastic>bag[1]||leaf>bag[2]||ore>L.ore)return info('材料不足 · 下潜可以找矿');
+   if(wood>bag[0]||plastic>bag[1]||leaf>bag[2]||ore>L.ore)return info('材料不足 · 岛上采矿或商船购买');
    building=name;
    if(!spots().length){building=false;return info('没有位置，请扩建或在旁边放楼梯')}
    leave();notify('转动视角点绿色加号放置'+name);
@@ -538,10 +679,6 @@ function install(t){
 }
 function inspect(t){
  page(t.house||'二层平台','<p>'+(t.house?plans[t.house][4]:'')+(t.upper?' · 二层花园':'')+'</p>');
- if(t.house==='小屋')choice('消耗 1 鱼 · 恢复 30 生命',()=>{
-  if(!spendFish(1))return info("缺少非闪光鲜鱼");
-  stats[0]=Math.min(100,stats[0]+30);info('生命 '+Math.ceil(stats[0]));
- });
  if(t.house==='船锚')choice(L.moored?'起锚':'抛锚',()=>{L.moored=!L.moored;inspect(t)});
  if(t.house==='储物箱')names.forEach((v,i)=>{
   if(i===3&&!t.store[i])return;
@@ -558,9 +695,9 @@ function inspect(t){
   if(t.crop){
    if(time<t.ripe)info(t.crop+' · '+Math.ceil(t.ripe-time)+' 秒后成熟');
    else choice('采收 '+t.crop,()=>{
-    const [food,drink,wood]=({土豆:[40,0,0],西瓜:[18,38,0],椰子树:[25,25,4]})[t.crop];
-    stats[1]=Math.min(100,stats[1]+food);stats[2]=Math.min(100,stats[2]+drink);bag[0]+=wood;
-    delete t.crop;leave();notify('已采收并食用');
+    const coconut=t.crop==='椰子树';
+    if(coconut)bag[0]+=4;
+    put(coconut?'椰子':t.crop);delete t.crop;leave();notify('采收完成 · 已放入背包');
    },true);
   }else ['土豆','西瓜','椰子树'].forEach((crop,i)=>choice(crop+' · 1 叶 '+(15+i*10)+'秒',()=>{
    if(!bag[2])return info('需要叶子');
@@ -577,11 +714,12 @@ function inspect(t){
 function trade(){
  page('海上集市','<p>商船将在 '+Math.ceil(L.shop-time)+' 秒航行时间后离开。</p>');
  function swap(name,check,change){choice(name,()=>{if(!check())return info('物资不足');change();info('交易完成')})}
+ swap('买 1 珊瑚 · 6 金',()=>L.gold>=6,()=>{L.gold-=6;L.coral++});
  swap('卖 1 珊瑚 → 5 金',()=>L.coral,()=>{L.coral--;L.gold+=5});
  swap('卖 2 鱼 → 3 金',()=>spendFish(2),()=>{L.gold+=3});
  swap('买 4 木 · 3 金',()=>L.gold>=3,()=>{L.gold-=3;bag[0]+=4});
  swap('买 2 矿 · 4 金',()=>L.gold>=4,()=>{L.gold-=4;L.ore+=2});
- swap('补给餐 · 4 金',()=>L.gold>=4,()=>{L.gold-=4;stats[1]=stats[2]=100});
+ swap('补给餐 · 4 金',()=>L.gold>=4,()=>{L.gold-=4;put('补给餐')});
  choice('返回日志',hub);
 }
 function quests(){
@@ -598,14 +736,14 @@ function quests(){
 // 每次探索生成独立地图。资源即时装袋，步数用尽自动返程。
 function startTrip(kind){
  if(time<L.tripAt){return info("再航行 "+Math.ceil(L.tripAt-time)+" 秒") }
- const pool=[['椰子','木材','泉水','矿石'],['废铁','金箱','塑料','鱼干'],['珊瑚','矿石','水母','气泡'],['金箱','矿石','珊瑚','椰子']][kind];
+ const pool=['废铁','金箱','塑料','鱼干'];
  const cells=Array.from({length:25},()=>random()<.2?'空地':pool[Math.floor(random()*4)]);
  cells[12]='空地';cells[2]='宝箱';cells[7]=pool[0];
- L.trip={kind,cells,pos:12,left:kind===2?8:10};explore();
+ L.trip={kind,cells,pos:12,left:10};explore();
 }
 function explore(){
  const t=L.trip;
- page(places[t.kind],'<p>点相邻格移动 · '+(t.kind===2?'氧气':'步数')+' '+t.left+'</p>');
+ page('沉船遗址','<p>点相邻格移动 · 步数 '+t.left+'</p>');
  const grid=document.createElement('div');grid.id='chart';$('choices').append(grid);
  const distance=i=>Math.abs(i%5-t.pos%5)+Math.abs(Math.floor(i/5)-Math.floor(t.pos/5));
  t.cells.forEach((v,i)=>{
@@ -613,13 +751,11 @@ function explore(){
   const btn=choice(!d?'船长':d<=1?v:'？',()=>{
    if(d!==1)return info('每次只走上下左右一格');
    t.pos=i;t.left--;t.cells[i]='空地';
-   const add=(k,n)=>stats[k]=Math.min(100,stats[k]+n);
-   const loot={'椰子':()=>add(1,20),'泉水':()=>add(2,30),'木材':()=>bag[0]+=3,'塑料':()=>bag[1]+=3,
-    '鱼干':()=>bag[3]+=2,'矿石':()=>L.ore++,'废铁':()=>L.ore+=2,'珊瑚':()=>L.coral++,
-    '水母':()=>{t.left-=2},'气泡':()=>t.left+=3,'金箱':()=>L.gold+=3,'宝箱':()=>{L.gold+=5;L.ore+=2}};
+   const loot={'塑料':()=>bag[1]+=3,'鱼干':()=>bag[3]+=2,'废铁':()=>L.ore+=2,
+    '金箱':()=>L.gold+=3,'宝箱':()=>{L.gold+=5;L.ore+=2;L.coral++}};
    loot[v]?.();
    if(t.left<=0)return returnTrip();
-   explore();info(v==='水母'?'水母蜇伤，额外消耗 2 氧气':'抵达 · '+v);
+   explore();info('抵达 · '+v);
   },false,grid);
   btn.className=!d?'here':d===1?'lit':'';
  });
@@ -830,7 +966,7 @@ function setupSea(){
   }
   helm.helm=true;
  }
- if(L.trip&&[0,3].includes(L.trip.kind)){if(L.trip.kind===3)L.maps++;L.trip=null}
+ if(L.trip&&L.trip.kind!==1){if(L.trip.kind===3)L.maps++;L.trip=null}
  findShore();
  if(!tile(player)&&!walkable(player)){player.x=helm.x;player.y=helm.y}
  if(seaMap.ashore&&!tile(player))yaw=seaMap.facing||0;
@@ -870,9 +1006,9 @@ function haul(){
  const t=nearestNode;nearestNode=null;
  if(t.gone)return;
  t.gone=true;
- const rewards=['木板 +4 · 椰子补水 +12','矿石 +1','矿石 +4','叶子 +4','金币 +12 · 珊瑚 +2'];
+ const rewards=['木板 +4 · 鲜椰汁 +1','矿石 +1','矿石 +4','叶子 +4','金币 +12 · 珊瑚 +2'];
  switch(t.kind){
-  case 0:bag[0]+=4;stats[2]=Math.min(100,stats[2]+12);break;
+  case 0:bag[0]+=4;put('鲜椰汁');break;
   case 1:L.ore++;break;
   case 2:L.ore+=4;break;
   case 3:bag[2]+=4;break;
@@ -1072,11 +1208,11 @@ function moveTo(p,target,step){
  return d<=step;
 }
 function update(dt){
- time+=dt;survive(dt);if(!ended&&!shore&&!driving)raid(dt);else if(shore||driving)nextRaid+=dt;if(ended)return;
+ time+=dt;const oldX=seaMap.x,oldY=seaMap.y;if(!ended&&!shore&&!driving)raid(dt);else if(shore||driving)nextRaid+=dt;if(ended)return;
  tickWorld(dt);reel();
  let dx=+ (keys.has('d')||keys.has('arrowright'))-(keys.has('a')||keys.has('arrowleft'));
  let dy=+ (keys.has('s')||keys.has('arrowdown'))-(keys.has('w')||keys.has('arrowup'));
- const p={...player};
+ const pStart={...player},p={...player};
  if(stick){dx=stick.dx;dy=stick.dy}
  if(driving)pilot(Math.abs(dx)<.09?0:dx,dy,dt);
  else{
@@ -1090,6 +1226,8 @@ function update(dt){
  if(walkable({x:p.x,y:player.y}))player.x=p.x;
  if(walkable({x:player.x,y:p.y}))player.y=p.y;
  }
+ survive(dt,dist(pStart,player)>1e-7||oldX!==seaMap.x||oldY!==seaMap.y);
+ if(ended)return;
  navigation();
  for(const q of [...items]){
   if(q===hook?.q||q===holding?.q)continue;
@@ -1114,7 +1252,7 @@ function update(dt){
  }
  if(driving&&time>until)$('tip').textContent=shore?'倒车离岸 · 松手停船':'上推前进 · 左右转向 · 下拉倒车';
  else if(ashore()&&time>until)$('tip').textContent='走近资源采集 · 沿跳板返回';
- else if(shark)$('tip').textContent=direction(shark.t)+' '+(shark.giant?'巨鲨':'鲨鱼')+(shark.eta>5?'逼近 · 弓箭可先射击':'啃咬 · '+Math.ceil(shark.eta)+' 秒')+(spear?' · 点武器攻击':' · 快制长矛');
+ else if(shark)$('tip').textContent=direction(shark.t)+' '+(shark.giant?'巨鲨':'鲨鱼')+(shark.eta>5?'逼近 · 弓箭可先射击':'啃咬 · '+Math.ceil(shark.eta)+' 秒')+(spear?' · 点攻击':' · 背包里制作木矛');
  else if(building&&time>until)$('tip').textContent=building+' · 转动视角点绿色加号放置';
  else if(building)return;
  else if(time>until&&stats[2]<25) $('tip').textContent='快用净水器制水并饮用！';
@@ -1155,21 +1293,6 @@ function icon(k){
   c.beginPath();c.moveTo(-.27,.28);c.quadraticCurveTo(-.38,-.2,.32,-.33);c.quadraticCurveTo(.33,.27,-.27,.28);shape('#93e352',ink);
   path([-.33,.35,.16,-.16],null,'#28784d');
  }
-}
-// 同一套矢量绘制函数生成库存图标。
-names.forEach((name,i)=>{
- const el=document.createElement('div');el.className='chip';
- el.innerHTML='<i></i><span class="label">'+name+'</span><b id="count'+i+'">0</b>';
- $('bag').append(el);
- const tmp=document.createElement('canvas');tmp.width=90;tmp.height=78;
- const ctx=tmp.getContext('2d');
- ctx.translate(45,39);ctx.scale(94,94);ctx.rotate(i===0?-.42:.25);
- drawBadge(ctx,i);
- el.firstChild.style.background='center/contain no-repeat url('+tmp.toDataURL()+')';
-});
-function drawBadge(ctx,i){
- const old=c;
- try{c=ctx;icon(i)}finally{c=old}
 }
 // WebGL 1：先用视线与海平面相交生成天空和海面，再按深度绘制实体。
 const gl=canvas.getContext('webgl',{alpha:false,antialias:true});
@@ -1517,7 +1640,7 @@ function draw(){
  flush();gl.clear(gl.DEPTH_BUFFER_BIT);if(!driving)hands();flush();
 }
 
-restore();readBook();setupSea();syncScreen();if(!ashore())populate();
+restore();readBook();completeMeals();setupSea();syncScreen();if(!ashore())populate();
 notify('向左前方舵轮靠近 · 点鱼后长按抛钩',7);
 let last=performance.now(),lastFrame=-1,frameWidth,frameHeight;
 function loop(now){
