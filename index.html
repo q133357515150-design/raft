@@ -67,6 +67,12 @@ header>section:last-child{white-space:nowrap}
 #tools{gap:4px}
 @media(max-width:520px){#tools button{font-size:12px;padding:5px 3px;min-width:17vw}#tools span{font-size:10px}#bag .chip{padding:4px 6px}#bag i{width:23px}}
 @media(max-width:350px){#tools button{font-size:11px;padding:4px 2px}#tools span{font-size:9px}}
+@media(max-height:470px) and (orientation:landscape){
+ #tools{bottom:8px;width:auto;left:50%;transform:translateX(-50%);flex-wrap:nowrap;white-space:nowrap}
+ footer{bottom:64px}#tip{font-size:11px;padding:4px 9px}
+ #tools button{min-width:68px}
+}
+@media(max-width:380px){#bag .chip{padding:4px}#bag i{width:20px}}
 </style>
 <canvas id="sea"></canvas>
 <main>
@@ -101,7 +107,9 @@ let total=0;
 function score(){return Math.floor(time)+total*5+hits*30+tiles.length*10}
 $('pause').onclick=()=>pause();
 $('resume').onclick=()=>ended?location.reload():pause(false);
-onblur=()=>{if(!ended){save();if(!$('port').hidden)leave();pause()}};
+onblur=()=>{if(!ended){stick=touch=null;save();if(!$('port').hidden)leave();pause()}};
+document.addEventListener('visibilitychange',()=>{if(document.hidden)onblur()});
+addEventListener('pagehide',save);
 onkeydown=e=>{
  const k=e.key.toLowerCase();
  if(k===" "&&!paused&&spear){e.preventDefault();strike()}
@@ -112,7 +120,7 @@ onkeyup=e=>keys.delete(e.key.toLowerCase());
 // 游戏坐标以一块地板为单位，绘制和点击共用同一变换。
 function resize(){
  w=innerWidth;h=innerHeight;cx=w/2;cy=h*.51;
- const top=$('hud').getBoundingClientRect().bottom+8,bottom=$('tools').getBoundingClientRect().top-6;
+ const top=$('hud').getBoundingClientRect().bottom+8,bottom=Math.min($('tools').getBoundingClientRect().top,document.querySelector('footer').getBoundingClientRect().top)-6;
  cy=(top+bottom)/2;
  // 随木筏的包围盒动态缩放，给四周留出打捞水域。
  const xs=tiles.map(t=>t.x),ys=tiles.map(t=>t.y);
@@ -133,7 +141,7 @@ const stats=[100,100,100],meters=[];
 });
 function action(fn){
  const btn=document.createElement('button');$('tools').append(btn);
- btn.onclick=()=>{if(!paused){fn();refresh();display()}};
+ btn.onclick=()=>{if(!paused){fn();refresh();display();save()}};
  return btn;
 }
 function pay(cost){
@@ -179,14 +187,20 @@ const buildBtn=action(()=>{
  if(building){building=false;return}workshop();
 });
 const spearBtn=action(()=>{
- if(!spear){if(pay([3,0,1])){spear=true;notify('已装备长矛')}return}
+ if(!spear){if(pay([3,0,1])){spear=true;L.weapon='木矛';L.dur=15;L.level=0;notify('已装备木矛')}return}
  strike();
 });
 function strike(){
- if(!shark||shark.eta>5){notify('等鲨鱼靠近木筏');return}
+ if(!spear||!shark||(shark.eta>5&&L.weapon!=='弓箭')){notify('等鲨鱼靠近木筏');return}
  if(time<shark.cool)return;
- shark.cool=time+.35;
- if(--shark.hp===0){shark=null;hits++;notify('鲨鱼已撤退！');nextRaid=time+interval()}
+ swing=time+.27;shark.cool=time+.35;
+ shark.hp-=gear[L.weapon][0]+L.level;
+ tone(145,.18,.08,'triangle');
+ if(--L.dur<=0){spear=false;notify('武器损坏，请重新制作')}
+ if(shark.hp<=0){
+  L.gold+=shark.giant?6:2;
+  shark=null;hits++;notify(spear?'击退成功 · 获得金币':'击退成功 · 武器损坏');nextRaid=time+interval();tone(760,.35);
+ }
 }
 // 只攻击移除后仍然连通的外缘地板，防止玩家被困在孤岛。
 function connected(skip){
@@ -208,6 +222,9 @@ function raid(dt){
    }
   }
   shark=candidates[Math.floor(random()*candidates.length)];
+  shark.giant=day()>=2&&(random()<.45||hits===1);
+  if(shark.giant)shark.hp=7;
+  tone(102,.8,.07,'triangle');
   building=false;
  }
  if(!shark)return;
@@ -236,22 +253,24 @@ function threat(){
  c.lineWidth=.06;box(t.x-.46,t.y-.46,.92,.92,.08,'#f5393055','#ff5941');
  local(t.x+x*d,t.y+y*d,Math.atan2(y,x),()=>{
   c.lineWidth=.035;
-  const skin=cool>time?'#ff8977':'#6089ab';
+  if(shark.giant)c.scale(1.36,1.36);
+  const skin=cool>time?'#ff8977':shark.giant?'#34445c':'#6089ab';
   path([-.22,0,.38,-.55,.23,0,.38,.55],skin,ink);
   local(.56,0,sin(time*10)*.32,()=>path([-.1,0,.39,-.34,.29,0,.39,.34],skin,ink));
   oval(.09,0,.59,.3,skin,ink);
   path([-.1,0,.27,-.17,.19,.05],'#264663',ink);
   for(const side of [-1,1])oval(-.28,side*.15,.057,.057,'#ffeb85',ink);
-  for(let i=0;i<hp;i++)oval(-.2+i*.2,-.47,.073,.073,'#ff5247',ink);
+  for(let i=0;i<hp;i++)oval((i-(hp-1)/2)*.15,-.47,.062,.062,'#ff5247',ink);
  });
 }
 function display(){
- const text='第 '+day()+' 天 · '+(time%60<37?'白昼':'夜晚');
+ const text='第 '+day()+' 天 · '+(storm()?'风暴':time%60<37?'白昼':'夜晚');
  if($('day').textContent!==text)$('day').textContent=text;
  label(buildBtn,building?'取消':'建造',building?'选位置':'扩建种植',building);
- label(spearBtn,spear?'刺击':'制长矛',spear?(shark?'剩 '+shark.hp+' 击':'已装备'):'3木 1叶',spear&&shark&&shark.eta<=5);
+ label(spearBtn,spear?L.weapon:'制长矛',spear?(shark?'攻击 '+shark.hp+'血':'耐久 '+L.dur):'3木 1叶',spear&&shark&&(shark.eta<=5||L.weapon==='弓箭'));
  stats.forEach((v,i)=>{
-  meters[i].querySelector('strong').textContent=Math.ceil(v);
+  const number=meters[i].querySelector('strong');
+  if(+number.textContent!==Math.ceil(v))number.textContent=Math.ceil(v);
   meters[i].querySelector('em').style.width=v+'%';
  });
  for(const m of machines){
@@ -274,6 +293,67 @@ function survive(dt){
 const logbook={ore:0,coral:0,gold:0,maps:0,visits:0,catches:0,rare:0,quest:0,
  offer:0,taskDay:0,shop:0,trip:null,fish:null,tripAt:0,spot:0,bottle:0,mission:null};
 const L=logbook;
+Object.assign(L,{weapon:'木矛',dur:15,level:0,look:0,coat:0,sound:false,stormAt:48,stormEnd:0});
+let swing=0,flash=0;
+const storm=()=>time<L.stormEnd;
+const gear={
+ 木矛:[1,15,3,1,0],弓箭:[1,24,4,3,1],鱼叉:[2,20,3,2,2],金属长矛:[3,32,2,1,5]
+};
+function arsenal(){
+ page('武器与升级','<p>已装备 '+(spear?L.weapon+' · 耐久 '+L.dur+' · 强化 +'+L.level:'无')+'</p>高级装备需工作台，新武器替换旧武器。');
+ for(const [name,[damage,dur,wood,leaf,ore]] of Object.entries(gear)){
+  choice(name+' · '+damage+' 伤 '+wood+'木'+leaf+'叶'+ore+'矿',()=>{
+   if(name!=='木矛'&&!has('工作台'))return info('请先建造工作台');
+   if(ore>L.ore||wood>bag[0]||leaf>bag[2])return info('材料不足');
+   L.ore-=ore;bag[0]-=wood;bag[2]-=leaf;
+   L.weapon=name;L.dur=dur;L.level=0;spear=true;arsenal();info('已装备 '+name);
+  });
+ }
+ choice('修理 · 2 木',()=>{
+  if(!spear||bag[0]<2)return info('需要武器和 2 木');
+  bag[0]-=2;L.dur=gear[L.weapon][1];arsenal();
+ });
+ choice('强化 · 3 矿 6 金',()=>{
+  if(!spear||!has('工作台')||L.level>=2||L.ore<3||L.gold<6)return info('需武器、工作台、3 矿和 6 金，最高 +2');
+  L.ore-=3;L.gold-=6;L.level++;arsenal();
+ });
+ choice('返回日志',hub);
+ info('弓箭可提前射击，鱼叉额外提升海钓收获');
+}
+const skins=['#ffca8d','#925236','#d28b62'],coats=['#146597','#cd3953','#4b9970','#804abf'];
+function wardrobe(){
+ page('船员与衣橱','<p>换装立即生效。</p>');
+ ['见习水手','远洋船长','海岛向导'].forEach((name,i)=>choice(name,()=>{L.look=i;wardrobe()},i===L.look));
+ ['海军蓝','珊瑚红','松石绿','葡萄紫'].forEach((name,i)=>choice(name,()=>{L.coat=i;wardrobe()},i===L.coat));
+ choice('返回日志',hub);
+}
+// 用户点按后才创建音频上下文。旋律与提示音由振荡器实时生成。
+let audioCtx,beat=0,nextBeat=0;
+function unlock(){
+ if(!L.sound)return;
+ try{
+  audioCtx??=new AudioContext();
+  if(audioCtx.state==='suspended')audioCtx.resume();
+ }catch{L.sound=false}
+}
+document.addEventListener('pointerdown',unlock);
+function tone(freq,duration=.13,level=.045,type='sine'){
+ if(!audioCtx||!L.sound)return;
+ const at=audioCtx.currentTime,o=audioCtx.createOscillator(),g=audioCtx.createGain();
+ o.type=type;o.frequency.value=freq;o.connect(g);g.connect(audioCtx.destination);
+ g.gain.setValueAtTime(.0001,at);g.gain.exponentialRampToValueAtTime(level,at+.018);
+ g.gain.exponentialRampToValueAtTime(.0001,at+duration);o.start(at);o.stop(at+duration+.02);
+}
+function music(){
+ if(!L.sound||!audioCtx||time<nextBeat)return;
+ nextBeat=time+.36;
+ const n=beat++%32,base=[50,55,52,57][Math.floor(n/8)];
+ if(n%4===0)tone(440*2**((base-81)/12),1.25,.039);
+ if(n%8!==6){
+  const pitch=base+[12,19,16,24,19,26,16,19][n%8]+(n===15?5:0);
+  tone(440*2**((pitch-69)/12),.68,.024,'triangle');
+ }
+}
 const voyage=action(()=>hub());
 voyage.id='voyage';
 let lastSave=0,saveOK=true;
@@ -300,6 +380,15 @@ function restore(){
  }catch{saveOK=false}
 }
 function tickWorld(dt){
+ music();
+ if(time>=L.stormAt){
+  L.stormEnd=time+11;L.stormAt=time+60+random()*38;L.bolt=time+1;
+  notify('暴风雨 · 抛锚或建小屋可挡浪',3);
+ }
+ if(storm()&&time>=L.bolt){
+  L.bolt=time+3.5;flash=time+.17;tone(68,.65,.09,'triangle');
+  if(!L.moored&&!has('小屋')){stats[0]=Math.max(0,stats[0]-4);notify('大浪来袭 · 生命 −4')}
+ }
  if(time-lastSave>2)save();
  if(!has('船锚'))L.moored=false;
  if(L.moored){L.offer+=dt;if(L.shop>time-dt)L.shop+=dt}
@@ -338,6 +427,9 @@ const places=['椰湾岛','沉船遗址','珊瑚深潜','藏宝海湾'];
 function hub(){
  page('航海日志','<p>第 '+day()+' 天 · '+score()+' 分 · 打捞 '+total+' 件</p>');
  choice('建造工坊',workshop,true);
+ choice('武器升级',arsenal);
+ choice('船员换装',wardrobe);
+ choice(L.sound?'关闭音乐音效':'开启音乐音效',()=>{L.sound=!L.sound;unlock();tone(588);hub()});
  if(L.trip)choice('继续探索',explore,true);
  else{
   choice('靠岸 · '+places[L.spot],()=>startTrip(L.spot),true);
@@ -489,17 +581,29 @@ function returnTrip(){
 function fishPage(){
  if(time<(L.recast||0))return info('再航行 '+Math.ceil(L.recast-time)+' 秒可抛竿');
  const center=.22+random()*.56,start=performance.now();
- page('海钓挑战','<p>浮标进入绿色区域时收线，越靠近中心鱼越稀有。</p><div id="track"><div style="left:'+(center*100-15)+'%;width:30%"></div><b id="float"></b></div>');
+ page('海钓挑战','<canvas id="pond" width="600" height="140" style="position:static;height:86px;border-radius:12px"></canvas><p>浮标进入绿色区域时收线，越靠近中心鱼越稀有。</p><div id="track"><div style="left:'+(center*100-15)+'%;width:30%"></div><b id="float"></b></div>');
  const mark=$('float');
  const pos=()=>.5+.49*sin((performance.now()-start)*.0032);
- function animate(){if(mark.isConnected&&!$('port').hidden){mark.style.left=pos()*98+'%';requestAnimationFrame(animate)}}
+ const pen=$('pond').getContext('2d');
+ function animate(){
+  if(!mark.isConnected||$('port').hidden)return;
+  const v=pos(),x=260+v*110,y=86+sin(performance.now()/165)*7;
+  mark.style.left=v*98+'%';
+  pen.fillStyle='#0e89a7';pen.fillRect(0,0,600,140);
+  pen.lineWidth=7;pen.strokeStyle='#fec768';pen.beginPath();pen.moveTo(0,130);pen.quadraticCurveTo(100,8,178,26+v*10);pen.stroke();
+  pen.strokeStyle='white';pen.lineWidth=2;pen.lineTo(x,y);pen.stroke();
+  pen.beginPath();pen.ellipse(x,y+6,34,5,0,0,PI*2);pen.stroke();
+  pen.fillStyle='#fd6746';pen.beginPath();pen.arc(x,y,11,0,PI*2);pen.fill();
+  pen.beginPath();pen.ellipse(85+435*v,116,32,10,0,0,PI*2);pen.fillStyle='#075775';pen.fill();
+  requestAnimationFrame(animate);
+ }
  animate();
  choice('收线',()=>{
   const delta=Math.abs(pos()-center);L.recast=time+5;hub();
   if(delta>.15)return info('鱼跑了！航行 5 秒后再试');
   const rank=delta<.035?2:delta<.08?1:0;
-  L.catches++;bag[3]+=rank+1;L.gold+=rank*2;if(rank===2)L.rare++;
-  info(['沙丁鱼','蓝鳍鲔','黄金鲷'][rank]+' · 鲜鱼 +'+(rank+1)+' 金 +'+rank*2);
+  const bonus=spear&&L.weapon==='鱼叉'?1:0;L.catches++;bag[3]+=rank+1+bonus;tone(845,.32);L.gold+=rank*2;if(rank===2)L.rare++;
+  info(['沙丁鱼','蓝鳍鲔','黄金鲷'][rank]+' · 鲜鱼 +'+(rank+1+bonus)+' 金 +'+rank*2);
  },true);
  choice('返回日志',hub);
 }
@@ -511,7 +615,44 @@ function spawn(kind){
   if(clear(p)&&items.every(q=>dist(p,q)>.97)){items.push(p);return}
  }
 }
-function clear(p){return tiles.every(t=>dist(t,p)>1.05)}
+function clear(p){return tiles.every(t=>dist(t,p)>1.05)&&dist(p,landmark())>1.25}
+// 选择海面空白较宽的一侧作为近岸航标，让横竖屏都能直接点中。
+function landmark(){
+ const tall=limit>=w/s;
+ return {x:view.x+(tall?0:w/(2*s)-1.18),y:view.y-(tall?limit/2-1.15:0)};
+}
+function coast(){
+ const p=landmark();
+ local(p.x,p.y+.035*sin(time*2),0,()=>{
+  c.lineWidth=.03;
+  oval(0,.1,1.05,.56,'#75ffde6e','#ccfff5');
+  oval(0,.12,.89,.43,'#00495b60');
+  if(L.spot===0){
+   oval(0,.04,.83,.42,'#ffe29b','#b97940');
+   oval(-.07,-.015,.57,.28,'#83c952');
+   for(const side of [-1,1])local(.23*side,.03,side*.22,()=>{
+    if(side===1)c.scale(.75,.75);
+    path([-.07,.04,.02,-.45,.06,-.61,.13,-.63,.09,-.38,.07,.04],'#b76c38',ink);
+    for(let i=-2;i<=2;i++)local(.08,-.56,i*.84,()=>{
+     c.beginPath();c.moveTo(0,0);c.quadraticCurveTo(-.19,-.32,.03,-.5);c.quadraticCurveTo(.23,-.24,0,0);shape(i%2?'#2b965b':'#89de56',ink);
+    });
+    oval(.08,-.53,.086,.08,'#97562c',ink);
+   });
+   oval(.46,.22,.105,.065,'#fff9cc');
+  }else local(0,0,-.27,()=>{
+   path([-.86,-.26,.83,-.26,.51,.23,-.5,.23],'#ab5837',ink);
+   path([-.76,-.15,.73,-.15],null,'#ffb850');
+   for(const x of [-.39,0,.39])oval(x,.01,.07,.07,ink,'#f2b150');
+   path([-.26,-.26,-.26,-1],null,ink);
+   path([-.22,-.96,.34,-.37,.12,-.44,.02,-.35,-.22,-.41],'#fff5cd',ink);
+   path([-.29,-1,-.64,-.93,-.29,-.8],'#ea6742',ink);
+  });
+  const k=Math.max(.23,11/s),width=Math.max(1.54,k*4.8);
+  box(-width/2,.4,width,k*1.55,.15,ink);
+  c.fillStyle='#ffdf91';c.textAlign='center';c.textBaseline='middle';
+  c.translate(0,.4+k*.75);c.scale(1/s,1/s);c.font='bold '+(k*s)+'px system-ui';c.fillText(L.trip?'继续探索':time<L.tripAt?Math.ceil(L.tripAt-time)+' 秒':places[L.spot],0,0);
+ });
+}
 function populate(){
  for(let i=0;i<15;i++)spawn(i%names.length);
 }
@@ -539,6 +680,12 @@ function tapSea(e){
  if(building){
   const spot=spots().find(q=>dist(q,p)<.52);
   if(spot)install(spot);
+  return;
+ }
+ if(dist(landmark(),p)<1.04){
+  if(L.trip)explore();
+  else if(time<L.tripAt)notify('还需航行 '+Math.ceil(L.tripAt-time)+' 秒');
+  else startTrip(L.spot);
   return;
  }
  if(tile(p)?.house||tile(p)?.upper){
@@ -585,7 +732,7 @@ function update(dt){
  if(tile({x:player.x,y:p.y}))player.y=p.y;
  for(const q of [...items]){
   if(q===hook?.q)continue;
-  q.x+=dt*.14;q.y+=dt*.035;
+  q.x+=dt*(storm()?.48:.14);q.y+=dt*.035;
   if(!clear(q)||Math.abs(q.y-view.y)>(limit-.8)/2||Math.abs(q.x-view.x)>w/s/2-.24){
    items.splice(items.indexOf(q),1);
   }
@@ -600,16 +747,16 @@ function update(dt){
   if(!hook.back)hook.back=true;
   else{
    const q=hook.q;items.splice(items.indexOf(q),1);
-   total++;bag[q.kind]++;refresh();notify(names[q.kind]+'  +1',1);
+   total++;bag[q.kind]++;tone(550+q.kind*73);refresh();notify(names[q.kind]+'  +1',1);
    hook=null;
   }
  }
- if(shark)$('tip').textContent=shark.eta>5?'鲨鱼靠近！准备长矛':'正在啃咬！点刺击 × '+shark.hp+' · '+Math.ceil(shark.eta)+' 秒';
+ if(shark)$('tip').textContent=(shark.giant?'巨鲨':'鲨鱼')+(shark.eta>5?'逼近 · 弓箭可先射击':'啃咬 · '+Math.ceil(shark.eta)+' 秒')+(spear?' · 点武器攻击':' · 快制长矛');
  else if(building&&time>until)$('tip').textContent=building+' · 点绿色加号放置';
  else if(building)return;
  else if(time>until&&stats[2]<25) $('tip').textContent='快用净水器制水并饮用！';
  else if(time>until&&stats[1]<25)$('tip').textContent='快捕鱼并使用烤架！';
- else if(time>until)$('tip').textContent='点击漂浮物抛钩  ·  点木筏或用 WASD 移动';
+ else if(time>until)$('tip').textContent=storm()?'风暴中 · 小屋或船锚可挡浪':time<L.shop?'点航海 · 商船限时交易中':'点物资抛钩 · 拖动摇杆 · 航海探险';
 }
 function shape(fill,line){
  if(fill){c.fillStyle=fill;c.fill()}
@@ -668,8 +815,23 @@ function water(){
  grad.addColorStop(0,'#075b97');grad.addColorStop(.54,'#099fc0');grad.addColorStop(1,'#41d8ce');
  c.fillStyle=grad;c.fillRect(0,0,w,h);
  // 每天傍晚海面逐渐转为靛蓝，保持物资的辨识度。
- c.fillStyle='rgba(35,25,107,'+(.46*Math.pow(sin(PI*time/dayLength),6))+')';
+ c.fillStyle='rgba(35,25,107,'+(.54*Math.pow(Math.max(0,sin(PI*(time%60-31)/30)),2)+(storm()?.24:0))+')';
  c.fillRect(0,0,w,h);
+ const sheen=c.createRadialGradient(w*.7,h*.26,0,w*.7,h*.26,w*.62);
+ sheen.addColorStop(0,'#fff7ae29');sheen.addColorStop(1,'#cbfffe00');c.fillStyle=sheen;c.fillRect(0,0,w,h);
+ if(storm()){
+  c.lineWidth=1.6;
+  for(const [x,y] of waves){
+   const X=(x*w+time*175)%w,Y=(y*h+time*550)%h;
+   path([X,Y,X+6,Y+18],null,'#d0faff75');
+  }
+  for(let i=0;i<5;i++){
+   const Y=(time*83+i*h/5)%h;
+   c.beginPath();for(let X=0;X<w+10;X+=9)c.lineTo(X,Y+sin(X*.03+time*3)*9);
+   shape(null,'#dcffff90');
+  }
+  if(time<flash){c.fillStyle='#ffffff52';c.fillRect(0,0,w,h);path([w*.8,0,w*.67,h*.18,w*.74,h*.14,w*.61,h*.36],null,'#fffeda')}
+ }
  for(const [x,y,a] of waves){
   const X=x*w+sin(time+a)*9,Y=y*h+cos(time+a)*4;
   oval(X,Y,12+a*9,2+a,'#b9ffff0b');
@@ -723,22 +885,26 @@ function sailor(){
   c.lineWidth=.042;oval(0,.23,.36,.14,'#57312466');
   for(let x of [-.13,.13]){
    box(x-.09,.08+(walking?Math.sign(x)*.08*sin(time*17):0),.18,.22,.07,ink);
-   oval(x*1.95,.06,.09,.115,'#ffc08b',ink);
+   oval(x*1.95,.06,.09,.115,skins[L.look],ink);
   }
   box(-.22,-.12,.44,.34,.08,'#fff6e6',ink);
-  box(-.22,.03,.44,.085,0,'#146597');
-  oval(0,-.14,.28,.245,'#ffca8d',ink);
+  box(-.22,.03,.44,.085,0,coats[L.coat]);
+  oval(0,-.14,.28,.245,skins[L.look],ink);
   for(let x of [-.11,.11])oval(x,-.12,.028,.048,ink);
   path([-.05,-.04,0,-.018,.05,-.04],null,ink);
-  oval(0,-.35,.265,.19,'#ffad32',ink);
+  oval(0,-.35,.265,.19,['#ffad32','#fff9e2','#76be68'][L.look],ink);
   oval(0,-.36,.267,.057,'#eb543d');
-  box(-.36,-.34,.72,.105,.05,'#ffda68',ink);
+  box(-.36,-.34,.72,.105,.05,['#ffda68','#254563','#427451'][L.look],ink);
+  if(time<swing)local(0,0,(swing-time)*6-1,()=>{
+   if(L.weapon==='弓箭'){c.beginPath();c.arc(.22,0,.45,-1.2,1.2);shape(null,ink);path([.38,-.42,.38,.42],null,'white')}
+   path([.2,0,.95,0],null,'#683919');path([1.13,0,.89,-.09,.89,.09],'#d9ffff',ink);
+  });
  });
 }
 function draw(){
  water();c.save();c.translate(cx,cy);c.scale(s,s);c.lineJoin=c.lineCap='round';
  c.lineWidth=.023;for(const t of tiles)box(t.x-.58,t.y-.45,1.16,1.18,.19,'#02496050','#b8ffff80');
- tiles.forEach(deck);tiles.forEach(structure);
+ coast();tiles.forEach(deck);tiles.forEach(structure);
  if(hook){c.lineWidth=.04;path([player.x,player.y,hook.x,hook.y],null,ink)}
  for(const q of items){
   const p=q===hook?.q&&hook.back?hook:q;
@@ -751,12 +917,15 @@ function draw(){
  threat();sailor();c.restore();
  if(stick&&touch){c.lineWidth=2;oval(touch.x,touch.y,39,39,'#023d4c88','white');oval(touch.x+stick.dx*26,touch.y+stick.dy*26,16,16,'#ffcd63',ink)}
 }
-notify('点航海去探险 · 点物资抛钩',6);
-let last=performance.now();
+notify('点岛屿或沉船探索 · 点物资抛钩',6);
+let last=performance.now(),lastFrame=-1,frameWidth,frameHeight;
 function loop(now){
  const dt=Math.min(.05,(now-last)/1000);last=now;
  if(!paused)update(dt);
- draw();requestAnimationFrame(loop);
+ if(!paused||lastFrame!==time||frameWidth!==w||frameHeight!==h){
+  draw();lastFrame=time;frameWidth=w;frameHeight=h;
+ }
+ requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);
 </script></html>
