@@ -196,6 +196,24 @@ body.mobile #full{display:flex}
 .mobile footer,footer{bottom:calc(var(--safeB) + min(10dvh,6.5vw,48px) + 16px)}
 @media(max-height:360px){:root{--slot: min(8.7dvh,6vw)}#panel.inventory #detail{font-size:10px}#panel.inventory header button{min-height:29px;padding:3px}#panel.inventory .count{padding:1px}}
 @media(max-width:490px) and (orientation:portrait){:root{--slot:8vw}#panel.inventory #inventoryBody{grid-template-columns:1fr}}
+#panel.bench{width:min(690px,96vw);padding:8px 12px}
+#panel.bench header{top:-8px;gap:8px;flex-wrap:nowrap;padding:2px 0 8px}
+.bench #stock,.bench #note:empty{display:none}
+.bench #tabs{margin-left:auto}
+#benchBody{display:grid;grid-template-columns:32% 1fr;gap:10px;height:clamp(196px,70dvh,350px)}
+#recipes{overflow-y:auto;padding:2px 5px 4px 2px}
+#panel #recipes button{display:block;width:100%;margin-bottom:5px;text-align:left;min-height:36px;border-radius:9px}
+#recipeInfo{background:#10374b;color:#fff7dd;border-radius:14px;display:flex;flex-direction:column;gap:5px;padding:10px;overflow-y:auto;font-size:13px}
+#recipeInfo .overview{display:flex;align-items:center;gap:12px}
+#recipeInfo b{font-size:18px}
+#recipeInfo canvas{position:static;width:min(19dvh,84px);height:min(19dvh,84px);background:#ffedc8;border-radius:11px}
+#recipeInfo small{display:block;color:#c3dbe1}
+.needs{display:grid;grid-template-columns:1fr 1fr;gap:4px;font-weight:700}
+.met{color:#87efb0}.short{color:#ff9891}
+#panel #recipeInfo button{margin-top:auto;min-height:35px;padding:5px}
+#panel #recipeInfo button{color:#123448}
+#panel #recipeInfo button:disabled{background:#95a7ab;color:#32434d}
+@media(max-height:340px){#recipeInfo{padding:6px;font-size:12px;gap:3px}#recipeInfo canvas{width:48px;height:48px}}
 </style>
 <canvas id="sea"></canvas>
 <main><div id="hot"></div><div id="nav" hidden></div><button id="use" hidden></button><div id="reel" hidden>按住收线<div id="lineFill"></div></div><div id="aim"></div><div id="joy"><div></div></div><button id="cast">抛钩</button>
@@ -316,7 +334,7 @@ function raid(dt){
  if(!shark&&time>=nextRaid){
   const candidates=[];
   for(const t of tiles){
-   if(t.helm||t.upper||t.house==='楼梯'||stairEnd(t)||!connected(t))continue;
+   if(t.helm||attached(t)||t.upper||t.house==='楼梯'||stairEnd(t)||!connected(t))continue;
    for(const [x,y] of dirs){
     if(!tiles.some(q=>(q.x-t.x)*x+(q.y-t.y)*y>0))
      candidates.push({t,x,y,eta:8,hp:3,cool:0});
@@ -386,7 +404,7 @@ function survive(dt,moved){
  display();
  if(!stats[0])finish('体力耗尽');
 }
-const logbook={pantry:{},armory:{},healTime:0,fullUntil:60,ore:0,coral:0,gold:0,maps:0,visits:0,catches:0,rare:0,quest:0,
+const logbook={nets:[],tools:{},pantry:{},armory:{},healTime:0,fullUntil:60,ore:0,coral:0,gold:0,maps:0,visits:0,catches:0,rare:0,quest:0,
  offer:0,taskDay:0,shop:0,trip:null,fish:null,tripAt:0,spot:0,bottle:0,mission:null};
 const L=logbook;
 Object.assign(L,{weapon:'木矛',dur:15,level:0,look:0,coat:0,sound:false,stormAt:48,stormEnd:0});
@@ -432,7 +450,11 @@ function itemArt(type,id){
   for(let i=-1;i<2;i++)oval(i*.11,.01,.025,.028,ink);
  }else if(type==='藏宝图'){box(-.29,-.24,.58,.48,.04,'#fff5c2',ink);path([-.11,-.12,.11,.12,0,0,.11,-.12,-.11,.12],null,'#aa4932')}
  else if(type==='漂流瓶'){icon(1);box(-.11,-.09,.2,.25,.02,'#ffdc8a',ink)}
- else if(gear[type]){
+ else if(toolspec[type]){
+  c.rotate(.67);box(-.038,-.29,.076,.69,.03,'#b16c39',ink);
+  if(type==='斧头')path([-.1,-.34,.22,-.4,.25,-.12,-.1,-.19],'#b6dce6',ink);
+  else path([-.39,-.13,-.22,-.32,0,-.37,.22,-.32,.39,-.13,.14,-.22,-.14,-.22],'#b6dce6',ink);
+ }else if(gear[type]){
   c.rotate(.72);box(-.035,-.27,.07,.66,.03,'#ba743e',ink);
   path([-.11,-.2,0,-.42,.11,-.2],type==='木矛'?'#e8a54c':'#a9c8cf',ink);
   if(type==='弓箭')path([0,-.32,.21,0,0,.31],null,ink);
@@ -453,7 +475,7 @@ function quantities(){
  for(let i=0;i<3;i++)all[names[i]]=bag[i];
  for(const [n,k] of Object.entries(counters))all[n]=L[k];
  for(let i=-1;i<20;i++)all[titleOf(i)]=i<0?legacyFish():L.fishBag[i];
- for(const k of Object.keys(L.armory))all[k]=1;
+ for(const k of Object.keys({...L.armory,...L.tools}))all[k]=1;
  return all;
 }
 function change(name,n){
@@ -461,7 +483,11 @@ function change(name,n){
  if(i>=0)bag[i]+=n;
  else if(counters[name])L[counters[name]]+=n;
  else if(id!==undefined){if(id>=0)L.fishBag[id]+=n;bag[3]+=n}
- else if(gear[name]){delete L.armory[name];if(L.weapon===name)spear=false}
+ else if(toolspec[name]){if(n>0)L.tools[name]=toolLife;else delete L.tools[name]}
+ else if(gear[name]){
+  if(n>0)L.armory[name]={dur:gear[name][1],level:0};
+  else{delete L.armory[name];if(L.weapon===name)spear=false}
+ }
  else if(plans[name])L.kits[name]=(L.kits[name]||0)+n;
  else put(name,n);
 }
@@ -551,6 +577,7 @@ function quick(i){
  if(!s)return;
  building=false;L.active=i;
  if(plans[s.name])beginPlace(s.name);
+ else if(toolspec[s.name])notify(s.name+" · 耐久 "+L.tools[s.name]);
  else if(gear[s.name]){equip(s.name);notify('已装备 '+s.name)}
  else if(meal(s.name)&&again)consume(i);
  else notify(s.name+(meal(s.name)?' · 再点一次食用':''));
@@ -584,6 +611,10 @@ function paintGrid(msg=''){
  const name=s.name,act=(text,fn)=>choice(text,fn,true,box);
  if(meal(name))act('食用 +'+meal(name).join(' / '),()=>{if(consume(focus))paintGrid();else paintGrid('已经补满了')});
  else if(plans[name])act('拿出摆放',()=>beginPlace(name));
+ else if(toolspec[name]){
+  note.textContent='耐久 '+L.tools[name]+' / '+toolLife;
+  act('拿出',()=>{selectItem(name);building=false;leave()});
+ }
  else if(gear[name])act('装备',()=>{equip(name);arsenal()});
  else if(rawId(name)!==undefined)note.textContent='靠近已摆放的烤架烹饪';
  else if(name==='藏宝图')act('查看海图',chart);
@@ -597,39 +628,111 @@ function paintGrid(msg=''){
 }
 const stationItems=['楼梯','二层平台','风帆','船锚','收集网'];
 const upperZ=1.22;
-function levelObjects(){return tiles.flatMap(t=>t.loft?[t,t.loft]:[t])}
+function levelObjects(){return tiles.flatMap(t=>t.loft?[t,t.loft]:[t]).concat(L.nets)}
 const interactionRange=0.6; // 以甲板格为单位，按钮和点击使用相同距离。
+function reach(t){
+ if(t.house!=='收集网')return dist(t,player);
+ return hypot(Math.max(0,Math.abs(player.x-t.x)-netHalf),Math.max(0,Math.abs(player.y-t.y)-netHalf));
+}
 function closeTo(t){
- return !!t&&!driving&&!ashore()&&!!t.high===!!player.high&&dist(t,player)<=interactionRange&&levelObjects().includes(t);
+ return !!t&&!driving&&!ashore()&&!!t.high===!!player.high&&reach(t)<=interactionRange&&levelObjects().includes(t);
 }
 function bench(t){return closeTo(t)&&t.house==='工作台'}
-function craft(t){
- const advanced=bench(t);
- if(advanced)page('工作台');else packPage(1);
- info(advanced?'高级武器、强化、楼梯与二层平台':'高级配方需靠近工作台。制作设备后先预览，再摆放。');
- for(const name of advanced?stationItems:['工作台','烤架','净水器']){
-  const [w,p,l,o]=plans[name];
-  choice(name+' · '+costText(name),()=>makeKit(name,t),true);
+// 工具独立于战斗装备。只有当前手持的采集工具会损耗。
+const toolspec={'斧头':[3,1,2,0],'镐子':[3,2,1,0]};
+const toolLife=24;
+const toolFor=k=>k===0?'斧头':k===1||k===2?'镐子':null;
+function craft(){
+ packPage(1);info('制作后可预览摆放。采集工具和高级配方请到工作台制作。');
+ for(const name of ['工作台','烤架','净水器'])choice(name+' · '+costText(name),()=>makeKit(name),true);
+ choice(L.armory.木矛?'木矛 · 已持有':'木矛 · 3木 1叶',()=>{
+  if(L.armory.木矛)return arsenal();
+  if(bag[0]<3||bag[2]<1)return info('材料不足');
+  if(transact({木板:-3,叶子:-1,木矛:1})){equip('木矛');arsenal()}
+ });
+ choice('查看建造配方',workshop);
+}
+function benchMenu(t,selected='斧头'){
+ if(!bench(t))return;
+ page('工作台','<div id="benchBody"><div id="recipes"></div><div id="recipeInfo"></div></div>');
+ $('panel').classList.add('bench');
+ $('tabs').hidden=false;$('tabs').replaceChildren();
+ choice('收回工作台',()=>takeBack(t),false,$('tabs'));
+ const desc={斧头:'砍伐岛上的椰子树',镐子:'开采岩石和矿脉',弓箭:'远距离攻击鲨鱼',鱼叉:'钓鱼时多获得一条鱼',金属长矛:'近战造成 3 点伤害',强化:'提升已装备武器的伤害，最高 +2',二层平台:'连接楼梯顶端或已有平台',收集网:'装在甲板外沿，拦截漂浮材料'};
+ const list=$('recipes'),detail=$('recipeInfo');
+ const entries=[...Object.keys(toolspec),'收集网',...stationItems.filter(x=>x!=='收集网'),'弓箭','鱼叉','金属长矛','强化'];
+ for(const name of entries)choice(name==='强化'?'强化武器':name,()=>show(name),false,list);
+ function show(name){
+  [...list.children].forEach((b,i)=>b.classList.toggle('gold',entries[i]===name));
+  const g=gear[name],upgrade=name==='强化',tool=toolspec[name];
+  const cost=upgrade?[0,0,0,3,6]:tool|| (g?[g[2],0,g[3],g[4]]:plans[name].slice(0,4));
+  const need={},owned=quantities();
+  cost.forEach((n,i)=>{if(n)need[['木板','塑料','叶子','矿石','金币'][i]]=n});
+  const enough=()=>Object.entries(need).every(([k,n])=>quantities()[k]>=n);
+  const locked=upgrade?(!spear?'请先装备武器':L.level>=2?'强化已满':''):(tool||g)&&owned[name]?'已持有':'';
+  const title=upgrade?(spear?L.weapon+' +'+L.level:'强化武器'):name;
+  const text=desc[name]||plans[name][4];
+  detail.innerHTML='<div class="overview"><div><b>'+title+'</b><div>'+text+'</div>'+(tool?'耐久 '+(L.tools[name]??toolLife)+' / '+toolLife:g?'耐久 '+g[1]:'')+'</div></div><small>所需材料　持有 / 需要</small><div class="needs"></div>';
+  detail.firstChild.prepend(modelIcon(upgrade?L.weapon:name));
+  for(const [k,n] of Object.entries(need)){
+   const line=document.createElement('div');line.className=owned[k]>=n?'met':'short';
+   line.textContent=(owned[k]>=n?'✓ ':'缺 ')+k+'　'+owned[k]+' / '+n;
+   detail.querySelector('.needs').append(line);
+  }
+  const make=choice(locked||(!enough()?'材料不足':upgrade?'强化':'制作'),()=>{
+   if(!bench(t)||locked||!enough())return;
+   if(plans[name])return makeKit(name,t);
+   const delta={};for(const [k,n] of Object.entries(need))delta[k]=-n;
+   if(!upgrade)delta[name]=1;
+   if(!transact(delta))return;
+   if(upgrade)L.armory[L.weapon].level=++L.level;
+   else if(tool)selectItem(name);
+   else equip(name);
+   show(name);info(upgrade?'强化成功':'已制作并拿出'+name);
+  },true,detail);
+  make.disabled=!!locked||!enough();info('');
  }
- for(const [name,[damage,dur,w,l,o]] of Object.entries(gear)){
-  if((name!=='木矛')!==advanced)continue;
-  choice(L.armory[name]?name+' · 已持有':name+' · '+w+'木 '+l+'叶 '+o+'矿',()=>{
-   if(advanced&&!bench(t))return info('请靠近工作台');
-   if(L.armory[name])return arsenal();
-   if(o>L.ore||w>bag[0]||l>bag[2])return info('材料不足');
-   const grid=arrange({木板:-w,叶子:-l,矿石:-o,[name]:1});
-   if(!grid)return full();
-   L.slots=grid;L.ore-=o;bag[0]-=w;bag[2]-=l;
-   L.armory[name]={dur,level:0};equip(name);selectItem(name);arsenal();
-  });
+ show(selected);
+}
+// 在暂停面板中将同一套建模三角形投影到小画布。
+function modelIcon(name){
+ if(!plans[name]&&!toolspec[name])return itemArt(name);
+ const start=size,faces=[];
+ if(toolspec[name])toolModel(name,[0,0,0],[0,0,.8],[1,0,0],1);
+ else deck({x:0,y:0,preview:true,house:name==='二层平台'?null:name,upper:name==='二层平台',sx:0,sy:-1},true);
+ let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity;
+ for(let i=start;i<size;i+=18){
+  const pts=[];let depth=0;
+  for(let j=i;j<i+18;j+=6){
+   const [x,y,z]=data.subarray(j,j+3),u=x*.82-y*.57,v=(x*.57+y*.82)*.5-z*.87;
+   x0=Math.min(x0,u);x1=Math.max(x1,u);y0=Math.min(y0,v);y1=Math.max(y1,v);
+   pts.push([u,v]);depth+=x*.57+y*.82+z*.58;
+  }
+  faces.push({pts,depth,color:'rgb('+[data[i+3]%2,data[i+4],data[i+5]].map(v=>Math.round(v*255)).join(',')+')'});
  }
- if(advanced){
-  choice('强化手中武器 · 3 矿 6 金',()=>{
-   if(!bench(t)||!spear||L.level>=2||L.ore<3||L.gold<6)return info('需装备武器、3 矿和 6 金，最高 +2');
-   L.ore-=3;L.gold-=6;L.armory[L.weapon].level=++L.level;info('强化成功 +'+L.level);
-  });
-  choice('收回工作台',()=>takeBack(t));
- }else choice('查看建造配方',workshop);
+ size=start;
+ const pic=document.createElement('canvas');pic.width=pic.height=160;
+ const ctx=pic.getContext('2d'),scale=144/Math.max(x1-x0,y1-y0);
+ ctx.translate(80,80);ctx.scale(scale,scale);ctx.translate(-(x0+x1)/2,-(y0+y1)/2);
+ for(const {pts,color} of faces.sort((a,b)=>a.depth-b.depth)){
+  ctx.fillStyle=ctx.strokeStyle=color;ctx.lineWidth=.5/scale;ctx.beginPath();
+  for(const p of pts)ctx.lineTo(...p);ctx.closePath();ctx.fill();ctx.stroke();
+ }
+ return pic;
+}
+function toolModel(name,a,b,axis,k){
+ const point=(x,z)=>add(add(b,axis,x*k),[0,0,z*k]);
+ rod(a,b,.038*k,wood,.031*k);
+ rod(point(0,-.12),point(0,.02),.055*k,dark);
+ if(name==='镐子'){
+  for(const side of [-1,1]){
+   rod(point(0,-.03),point(side*.2,-.06),.055*k,metal,.04*k);
+   rod(point(side*.2,-.06),point(side*.34,-.18),.04*k,metal,.002*k);
+  }
+ }else{
+  rod(point(-.09,-.05),point(.17,-.05),.071*k,dark,.09*k);
+  rod(point(.17,-.05),point(.265,-.05),.09*k,metal,.145*k);
+ }
 }
 function costText(name){return plans[name].slice(0,4).map((v,i)=>v?v+'木塑叶矿'[i]:'').join(' ')}
 function makeKit(name,t){
@@ -640,7 +743,7 @@ function makeKit(name,t){
  beginPlace(name);
 }
 function workshop(){
- packPage(2);info('地板和基础设施可直接制作。楼梯、二层平台、风帆、船锚、收集网需在工作台制作。');
+ packPage(2);info('靠近已放置的设施可收回。楼梯和平台请在此收回。');reclaimOptions();
  for(const name of Object.keys(plans)){
   if(L.kits[name])choice('摆放 '+name+' × '+L.kits[name],()=>beginPlace(name),true);
   else if(!stationItems.includes(name))choice(name+' · '+costText(name),()=>makeKit(name));
@@ -672,7 +775,7 @@ function stairEnd(t){
 }
 function aimSpot(){
  if(!building||ashore())return null;
- const floor=building==='地板',upper=building==='二层平台';
+ const floor=building==='地板'||building==='收集网',upper=building==='二层平台';
  const d=Math.max(.9,Math.min(floor?2.6:1.85,1/Math.tan(Math.max(.25,pitch))));
  const target={x:player.x+d*sin(yaw),y:player.y-d*cos(yaw)};
  const options=floor?sites():tiles;
@@ -681,7 +784,12 @@ function aimSpot(){
  const angle=Math.round(yaw/(PI/2))*(PI/2),sx=Math.round(sin(angle)),sy=-Math.round(cos(angle));
  if(!t)return {t:{x:Math.round(target.x),y:Math.round(target.y)},ok:false,sx,sy,high:!!player.high&&!upper};
  let ok=!t.helm;
- if(floor)ok=!player.high;
+ if(floor){
+  ok=!player.high&&!netAt(t)&&!onBridge(t);
+  // 保留网格通向海水的一侧，避免扩建时把网完全封死。
+  if(building==='收集网')ok=ok&&around(t).some(p=>!tile(p));
+  else if(around(t).some(p=>netAt(p)&&around(p).filter(tile).length===3))ok=false;
+ }
  else if(upper)ok=ok&&!t.upper&&!t.house&&(supports(t)||around(t).some(p=>tile(p)?.upper));
  else if(player.high)ok=t.upper&&!t.loft&&!['楼梯','船锚'].includes(building);
  else{
@@ -695,30 +803,100 @@ function aimSpot(){
 }
 function install(){
  const a=aimSpot();
- if(!a?.ok)return notify(building==='楼梯'?'楼梯两端都需甲板，顶端留空':'此处无法放置，请调整方向');
+ if(!a?.ok)return notify(building==='收集网'?'请对准甲板外侧的空水面':building==='楼梯'?'楼梯两端都需甲板，顶端留空':'此处无法放置，请调整方向');
  const {t,high,sx,sy}=a;
  if(!L.kits[building]||!transact({[building]:-1},L.active))return;
- if(building==='地板')tiles.push(t);
+ if(building==='地板')tiles.push({...t,built:true});
+ else if(building==='收集网')L.nets.push({...t,house:building,store:[0,0,0]});
  else if(building==='二层平台')t.upper=true;
  else{
   const obj=high?(t.loft={x:t.x,y:t.y,high:true}):t;
   obj.house=building;
   if(building==='楼梯')Object.assign(obj,{sx,sy});
-  if(building==='收集网')obj.next=time+10;
+
   if(building==='储物箱')obj.store=[0,0,0,0];
  }
  notify(building+' 已放置');building=false;refresh();display();save();
 }
+// 收集网占用甲板外侧的水格，不参与行走和甲板连通性判断。
+const netHalf=.41;
+function netAt(p){return L.nets.find(n=>n.x===p.x&&n.y===p.y)}
+function attached(t){return around(t).some(p=>netAt(p)&&around(p).filter(tile).length===1)}
+function catchDebris(q){
+ if(q.kind>=3||q===hook?.q)return false;
+ const net=L.nets.find(t=>Math.abs(q.x-t.x)<=netHalf&&Math.abs(q.y-t.y)<=netHalf);
+ if(!net)return false;
+ net.store[q.kind]++;return true;
+}
+function netMenu(t,msg=''){
+ if(!closeTo(t))return;
+ page('收集网','<p>'+t.store.map((n,i)=>names[i]+' × '+n).join('　')+'</p>');
+ info(msg||'材料漂进网框后会留在这里');
+ choice('收取',()=>{
+  if(!closeTo(t))return;
+  let count=0;
+  // 每种材料只转移可容纳的数量，余量保存在原网中。
+  t.store.forEach((n,i)=>{
+   let lo=0,hi=n;
+   while(lo<hi){
+    const mid=Math.ceil((lo+hi)/2);
+    if(arrange({[names[i]]:mid}))lo=mid;else hi=mid-1;
+   }
+   if(lo&&transact({[names[i]]:lo})){t.store[i]-=lo;count+=lo}
+  });
+  total+=count;
+  netMenu(t,'已收取 '+count+' 件'+(t.store.some(Boolean)?' · 背包已满，余下物资保留在网内':''));
+ },true).disabled=!t.store.some(Boolean);
+ choice('收回收集网',()=>takeBack(t));
+}
+// 从楼梯可达的平台必须保持连通，防止收回后留下无法登上的楼层。
+function upperSafe(skip){
+ const remain=tiles.filter(t=>t.upper&&t!==skip);
+ const reached=new Set(tiles.filter(t=>t!==skip&&t.house==='楼梯').map(t=>tile(landing(t))).filter(t=>remain.includes(t)));
+ for(const t of reached)for(const p of around(t)){
+  const n=tile(p);if(n?.upper&&n!==skip)reached.add(n);
+ }
+ return reached.size===remain.length;
+}
+function reclaimOptions(){
+ if(driving||ashore())return;
+ for(const t of tiles){
+  if(dist(t,player)>interactionRange)continue;
+  if(t.house==='楼梯'&&!player.high)choice('收回楼梯',()=>takeBack(t),true);
+  if(t.upper)choice('收回二层平台',()=>recoverFloor(t,true),true);
+  if(t.built&&!player.high)choice('收回地板',()=>recoverFloor(t,false),true);
+ }
+ for(const t of levelObjects())if(t.house&&t.house!=='楼梯'&&closeTo(t))
+  choice('收回'+t.house,()=>takeBack(t),true);
+}
+function recoverFloor(t,upper){
+ if(!tiles.includes(t)||dist(t,player)>interactionRange||driving||ashore())return;
+ if(upper){
+  if(!t.upper||t.loft)return info('请先收回平台上的设施');
+  if(player.high&&tile(player)===t)return info('请先离开这块平台');
+  if(!upperSafe(t))return info('请从二层外侧开始收回，保留通往楼梯的路线');
+ }else{
+  if(!t.built||t.helm||t.house||t.upper||stairEnd(t)||attached(t))return info('请先收回依附的设施、楼梯或平台');
+  if(tile(player)===t||bridge?.from===t||shark?.t===t||!connected(t))return info('请离开此格，确保甲板连通且没有跳板或鲨鱼');
+ }
+ if(!transact({[upper?'二层平台':'地板']:1}))return;
+ if(upper)delete t.upper;else tiles.splice(tiles.indexOf(t),1);
+ goal=null;leave();notify('已收回背包');
+}
 function takeBack(t){
- if(!closeTo(t)||t.job||t.store?.some(Boolean)||t.crop)return info('请先清空设备或收获作物');
+ if(!closeTo(t)||!t.house)return info('请靠近设施');
+ if(t.job||t.store?.some(Boolean)||t.crop)return info('请先取出物资、成品或收获作物');
+ if(t.house==='楼梯'&&!upperSafe(t))return info('请先收回依赖这座楼梯的二层平台');
  if(!transact({[t.house]:1}))return;
- if(t.high)delete tile(t).loft;
- else for(const k of ['house','store','next','job'])delete t[k];
- leave();notify('已收回背包');
+ if(t.house==='收集网')L.nets.splice(L.nets.indexOf(t),1);
+ else if(t.high)delete tile(t).loft;
+ else for(const k of ['house','store','next','job','sx','sy'])delete t[k];
+ building=false;leave();notify('已收回背包');
 }
 function machineMenu(t){
  if(!closeTo(t))return;
  page(t.house);
+ choice('收回'+t.house,()=>takeBack(t));
  if(t.job){
   if(t.job.end>time)return info('加工中 · 还需 '+Math.ceil(t.job.end-time)+' 秒，关闭面板继续');
   choice('取出 '+t.job.name,()=>{
@@ -727,14 +905,14 @@ function machineMenu(t){
  }else{
   if(t.house==='净水器')choice('舀海水 · 4 秒',()=>{t.job={name:'淡水',end:time+4};leave();notify('正在净水')},true);
   else choice('选鱼烹饪',()=>cookMenu(t),true);
-  choice('收回设备',()=>takeBack(t));
+
  }
 }
 function nearby(){
  // 舵轮和设施范围重叠时选最近者，点击时重新判断。
  const targets=levelObjects().filter(t=>t.house&&t.house!=='楼梯'&&closeTo(t));
  if(!hook&&!holding&&closeTo(helm))targets.push(helm);
- return targets.sort((a,b)=>dist(a,player)-dist(b,player))[0];
+ return targets.sort((a,b)=>reach(a)-reach(b))[0];
 }
 function equip(name){
  const v=L.armory[name];spear=!!v;
@@ -829,9 +1007,6 @@ function tickWorld(dt){
  if(!has('船锚'))L.moored=false;
  if(L.moored){L.offer+=dt;if(L.shop>time-dt)L.shop+=dt}
  else if(has('风帆'))L.offer-=dt*.75;
- for(const t of levelObjects())if(t.house==='收集网'&&time>=t.next){
-  t.next=time+10;if(transact({[names[Math.floor(random()*3)]]:1}))total++;
- }
  if(time>=L.offer){
   L.offer=time+35;
   L.shop=time+14;if(!L.bottle&&arrange({漂流瓶:1}))transact({漂流瓶:1});
@@ -843,7 +1018,7 @@ function stock(){
  $('stock').textContent='木 '+bag[0]+' · 塑 '+bag[1]+' · 叶 '+bag[2]+' · 鱼 '+bag[3]+' ｜ 矿 '+L.ore+' · 珊瑚 '+L.coral+' · 金 '+L.gold;
 }
 function page(title,info=''){
- $('panel').classList.remove('pack','inventory');$('tabs').hidden=true;
+ $('panel').classList.remove('pack','inventory','bench');$('tabs').hidden=true;
  resetInput();paused=true;keys.clear();$('port').hidden=false;
  $('heading').textContent=title;$('content').innerHTML=info;$('choices').replaceChildren();
  $('note').textContent=saveOK?'':'浏览器禁止本地存档';stock();
@@ -886,14 +1061,15 @@ function hub(){
 const plans={净水器:[2,2,1,0,"海水制淡水"],烤架:[2,1,2,0,"烹饪鱼类"],
  地板:[2,0,0,0,'向外扩展'],围栏:[1,0,1,0,'抵一次啃咬'],小屋:[4,2,3,0,'抵挡风暴伤害'],
  风帆:[2,1,4,0,'加速遇岛'],船锚:[2,2,0,1,'停留海域'],储物箱:[2,2,0,0,'分开存取'],
- 收集网:[1,2,3,0,'自动打捞'],工作台:[3,2,0,1,'解锁科技'],菜圃:[2,0,2,0,'种植食物'],
+ 收集网:[1,2,3,0,'自动打捞'],工作台:[3,2,0,0,'解锁科技'],菜圃:[2,0,2,0,'种植食物'],
  楼梯:[3,0,0,1,'通往二层'],二层平台:[3,1,0,1,'二层种植']
 };
 const has=name=>levelObjects().some(t=>t.house===name);
 function inspect(t){
  if(!t.house||t.house==='楼梯')return;
  if(!closeTo(t))return notify('请走近'+t.house);
- if(t.house==='工作台')return craft(t);
+ if(t.house==='工作台')return benchMenu(t);
+ if(t.house==='收集网')return netMenu(t);
  if(['净水器','烤架'].includes(t.house))return machineMenu(t);
  page(t.house,plans[t.house][4]);
  if(t.house==='船锚')choice(L.moored?'起锚':'抛锚',()=>{L.moored=!L.moored;inspect(t)});
@@ -902,7 +1078,6 @@ function inspect(t){
   if(i!==3)choice('存 '+v,()=>{if(bag[i]){bag[i]--;t.store[i]++;inspect(t)}});
   choice('取 '+v+' × '+t.store[i],()=>{if(t.store[i]&&transact({[v]:1})){t.store[i]--;inspect(t)}});
  });
- if(t.house==='收集网')info('距离下一件物资 '+Math.ceil(t.next-time)+' 秒');
  if(t.house==='菜圃'){
   if(t.crop){
    if(time<t.ripe)info(t.crop+' · '+Math.ceil(t.ripe-time)+' 秒后成熟');
@@ -1260,11 +1435,14 @@ function haul(){
  if(!nearestNode||!shore)return;
  const t=nearestNode;nearestNode=null;
  if(t.gone)return;
+ const tool=toolFor(t.kind);
+ if(tool&&(L.slots[L.active]?.name!==tool||!L.tools[tool]))return notify('请先拿出'+tool+' · 在工作台制作');
  const loot=[{木板:4,鲜椰汁:1},{矿石:1},{矿石:4},{叶子:4},{金币:12,珊瑚:2}];
  if(!transact(loot[t.kind]))return;
+ if(tool){L.tools[tool]--;if(!L.tools[tool])delete L.tools[tool]}
  t.gone=true;
  const rewards=['木板 +4 · 鲜椰汁 +1','矿石 +1','矿石 +4','叶子 +4','金币 +12 · 珊瑚 +2'];
- notify(rewards[t.kind]);tone(680);refresh();save();
+ notify(rewards[t.kind]+(tool?' · '+tool+(L.tools[tool]?' 耐久 '+L.tools[tool]:'已损坏'):''));tone(680);refresh();save();
 }
 function stopDrive(){
  driving=false;resetInput();keys.clear();save();
@@ -1333,7 +1511,10 @@ function navigation(){
   }
   const available=t.nodes.filter(n=>!n.gone);
   nearestNode=available.filter(n=>dist(n,p)<1.65).sort((a,b)=>dist(a,p)-dist(b,p))[0];
-  if(nearestNode)action=(nearestNode.kind===0?'砍伐':'采集')+nodeNames[nearestNode.kind];
+  if(nearestNode){
+   const k=nearestNode.kind,tool=toolFor(k);
+   action=tool&&L.slots[L.active]?.name!==tool?'需要'+tool:(k===0?'砍伐':tool?'开采':'采集')+nodeNames[k];
+  }
   line=islandNames[t.type]+' · 剩余 '+available.length+' 处 · 返船 '+Math.ceil(2*dist(player,bridge.from))+'米 '+bearingHint(dist(player,bridge.to)>.46&&!onBridge(player)?bridge.to:bridge.from);
  }else{
   const target=nearby();
@@ -1371,7 +1552,7 @@ function spawn(kind){
  for(let n=0;n<40;n++){
   const angle=yaw+(random()-.5)*(n<4?2.2:6.28),d=2+random()*6;
   const q={x:base.x+sin(angle)*d,y:base.y-cos(angle)*d,kind,angle:random()*PI};
-  if(clear(q)&&items.every(p=>dist(q,p)>.91)){if(kind===3)q.id=rollFish();items.push(q);return}
+  if(clear(q)&&!L.nets.some(n=>dist(n,q)<.7)&&items.every(p=>dist(q,p)>.91)){if(kind===3)q.id=rollFish();items.push(q);return}
  }
 }
 function populate(){
@@ -1484,7 +1665,7 @@ function update(dt){
  for(const q of [...items]){
   if(q===hook?.q||q===holding?.q)continue;
   q.x+=dt*(storm()?.48:.14);q.y+=dt*.035;
-  if(!clear(q)||dist(q,ashore()?helm:player)>11){
+  if(catchDebris(q)||tile(q)||seaMap.islands.some(s=>dist(q,localIsland(s))<=s.r+.3)||dist(q,ashore()?helm:player)>11){
    items.splice(items.indexOf(q),1);if(selected===q){selected=null;$('cast').textContent="抛钩"}
   }
  }
@@ -1889,13 +2070,19 @@ function deck(t,only=false){
    }
    box3(P(0,0,.5),.49,.08,.06,dark);break;
   case '收集网':
-   for(const v of [-.41,.41]){
+   if(!t.preview)for(const p of around(t))if(tile(p)){
+    const x=p.x-t.x,y=p.y-t.y;
+    for(const side of [-.28,.28]){
+     rod(P(x*.38+y*side,y*.38+x*side,.12),P(x*.58+y*side,y*.58+x*side,.018),.035,wood);
+    }
+   }
+   for(const v of [-netHalf,netHalf]){
     box3(P(v,0,.12),.05,.88,.08,wood);
     box3(P(0,v,.12),.88,.05,.08,wood);
    }
    for(let i=-4;i<=4;i++){
     const y=i*.09,z=.021+y*y*.55;
-    for(const v of [-.41,.41]){
+    for(const v of [-netHalf,netHalf]){
      rod(P(y,v,.14),P(y,0,z),.009,rope);
      rod(P(v,y,.14),P(0,y,z),.009,rope);
     }
@@ -2185,7 +2372,9 @@ function hands(){
   return;
  }
  if(!hook&&held&&held!=='钩子'){
-  if(gear[held]){
+  if(toolspec[held]){
+   toolModel(held,palm,grip(-.018,.23,.18),right,.44);
+  }else if(gear[held]){
    const end=grip(-.04,.37,.21);rod(palm,end,.014,wood);
    rod(end,add(end,up,.135),.03,held==='木矛'?wood:metal,.001);
   }else if(held==='木板')box3(grip(0,.07,.08),.18,.1,.13,wood,yaw);
@@ -2246,12 +2435,15 @@ function draw(){
  gl.enable(gl.DEPTH_TEST);bind(mesh);
  for(const t of tiles){
   if(dist(t,player)>42)continue;
-  const key=[t.house,t.upper,t.crop,time>=t.ripe,dist(t,player)<4].join('/');
+  const key=[t.house,t.sx,t.sy,t.upper,t.crop,time>=t.ripe,dist(t,player)<4].join('/');
   cached(t,key,()=>deck(t));
  }
  for(const t of levelObjects()){
   const start=size;
-  if(['烤架','净水器'].includes(t.house))device(t);
+  if(t.house==='收集网'){
+   cached(t,'net'+around(t).map(p=>+!!tile(p)).join(''),()=>deck(t,true));
+   t.store.forEach((n,kind)=>{if(n)loot({x:t.x,y:t.y,angle:.12,kind},[t.x,t.y+(kind-1)*.22,.15])});
+  }else if(['烤架','净水器'].includes(t.house))device(t);
   else if(t.high)cached(t,t.house+'/'+t.crop+'/'+(time>=t.ripe),()=>deck(t,true));
   if(t.high)rise(start,upperZ,0,t);
  }
