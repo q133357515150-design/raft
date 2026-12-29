@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover">
-<title>Raft</title>
+<title>木筏求生</title>
 <style>
 *{box-sizing:border-box;user-select:none;touch-action:none}
 body{margin:0;background:#087fac;color:#11374b;font:bold 15px system-ui,sans-serif;overflow:hidden}
@@ -261,32 +261,40 @@ body.mobile #full{display:flex}
 #fileName{width:100%;box-sizing:border-box;background:#fffefa;border:2px solid #153348;border-radius:10px;padding:10px;font-size:16px;user-select:text;-webkit-user-select:text}
 .archives #note{margin:5px 0;font-size:12px;min-height:14px}
 @media(max-height:360px){.archive{padding:5px 8px;font-size:12px;gap:1px}#panel.archives header b{font-size:15px}#panel .archive button{min-height:28px}}
+main>header{justify-content:flex-end}
+#veil{z-index:1;background:linear-gradient(#07354d55,#03283bd9);backdrop-filter:blur(5px)}
+main:has(#veil:not([hidden]))>:not(#veil,#port){visibility:hidden}
+#veil article{width:min(355px,92vw);padding:16px 24px;max-height:96dvh;overflow:auto;touch-action:pan-y}
+#title{margin:0;letter-spacing:.12em}
+#summary{margin:8px 0 15px;font-size:14px}
+#voyage{display:grid;gap:9px;grid-template-columns:1fr 1fr}
+#voyage button{padding:6px;margin:0;background:#fff6db}#voyage:has(#resume:disabled) #newGame,#voyage #resume:not(:disabled){background:#ffca65}#voyage #resume:disabled{background:#e3ddca}
+#resume,#voyage:has(#saveGame[hidden]) #newGame,#saveGame[hidden]+#loadGame{grid-column:1/-1}
+#resume{background:#ffca65}
+#resume:disabled{background:#e3ddca;opacity:.6}
+#panel.guide{width:min(690px,96vw)}
+.guide #stock,.guide #note{display:none}
+.guide #content{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;padding:6px 0}
+.guide section{display:block;text-align:center;border-radius:12px;padding:6px;background:#e0ebd5;font-size:12px;line-height:1.55}
+.guide section.gilded{background:#ffdf8b}
+.guide canvas{position:static;display:block;width:49px;height:45px;margin:auto}
+.guide .locked canvas{filter:brightness(0);opacity:.35}
+#tip.rareLoot{background:#693c12;color:#ffe487;outline:2px solid #ffca65}
+@media(max-height:380px){#veil article{padding:10px 20px}#voyage button{min-height:34px}}
 </style>
 <canvas id="sea"></canvas>
 <main><div id="hurt" hidden></div><div id="danger" hidden></div><div id="hot"></div><div id="nav" hidden></div><button id="use" hidden></button><div id="reel" hidden>按住收线<div id="lineFill"></div></div><div id="aim"></div><div id="joy"><div></div></div><button id="cast">抛钩</button>
-<header><div class="brand chip">Raft</div>
+<header>
 <section><div class="chip" id="day"></div><button id="menu">菜单</button><button id="openPack">背包</button><button id="full">全屏</button><button id="pause" aria-label="暂停">❚❚</button></section></header>
 <div id="hud"></div>
 <button id="attack" hidden>攻击</button><button id="cancelBuild" hidden>取消</button><footer><div id="tip"></div></footer>
-<div id="veil" hidden><article><h2 id="title"></h2><p id="summary"></p><button id="resume">继续航行</button></article></div>
+<div id="veil" hidden><article><h2 id="title"></h2><p id="summary"></p><div id="voyage"><button id="resume">继续游戏</button><button id="newGame">新游戏</button><button id="saveGame">保存存档</button><button id="loadGame">读取存档</button></div></article></div>
 <div id="port" hidden><div id="panel"><header><b id="heading"></b><div id="tabs" hidden></div><button id="close">关闭</button></header><div id="stock"></div><div id="content"></div><div id="note"></div><div id="choices"></div></div></div>
 </main>
-<div id="turn" hidden><article><h2>横屏玩 Raft</h2><p id="turnHint">点下方按钮尝试自动横屏，也可以直接把手机横过来。等待期间游戏暂停。</p><button id="enterWide">进入横屏</button></article></div>
+<div id="turn" hidden><article><h2>请横屏游玩</h2><p id="turnHint">点下方按钮尝试自动横屏，也可以直接把手机横过来。等待期间游戏暂停。</p><button id="enterWide">进入横屏</button></article></div>
 <script>
 'use strict';
-// 从游戏脚本、样式和初始界面生成发布标识。不要使用时间或网址参数，否则刷新会丢档。
-function releaseTag(){
- const source=document.currentScript.textContent+document.querySelector('style').textContent+
-  document.querySelector('main').outerHTML;
- let a=2166136261,b=5381;
- for(let i=0;i<source.length;i++){
-  a=Math.imul(a^source.charCodeAt(i),16777619);
-  b=Math.imul(b,33)^source.charCodeAt(i);
- }
- return (a>>>0).toString(36)+'-'+(b>>>0).toString(36);
-}
-const release=releaseTag();
-
+let opening=true,hasWorld=false;
 let $=id=>document.getElementById(id), canvas=$('sea'), c=null;
 const {sin,cos,hypot,random,PI}=Math, ink='#173e4c';
 const names=['木板','塑料','叶子','鲜鱼'], bag=names.map(()=>0);
@@ -295,24 +303,46 @@ for(let x=-1;x<=1;x++)for(let y=-1;y<=1;y++)tiles.push({x,y});
 let w,h,cx,cy,time=0,hook=null,goal=null,paused=false,ended=false,until=0;
 const dist=(a,b)=>hypot(a.x-b.x,a.y-b.y);
 const tile=p=>tiles.find(t=>Math.round(p.x)==t.x&&Math.round(p.y)==t.y);
-function notify(msg,duration=2){$('tip').textContent=msg;until=time+duration}
+function notify(msg,duration=2){$('tip').classList.remove('rareLoot');$('tip').textContent=msg;until=time+duration}
 function refresh(){const next=arrange();if(next)L.slots.splice(0,L.slots.length,...next);hotbar();if(!$('port').hidden)stock()}
 function pause(stop=true){
- if(!$('port').hidden)return;
+ if(!$('port').hidden||(!stop&&opening))return;
+ $('resume').disabled=opening&&!hasWorld;
+ $('saveGame').hidden=opening||ended;
  resetInput();paused=stop;keys.clear();$('veil').hidden=!stop;
  $('title').textContent='航行暂停';$('summary').textContent='打捞 '+total+' 件 · 击退 '+hits+' 次 · '+score()+' 分';
+ if(opening){
+  $('title').textContent='木筏求生';
+  $('summary').textContent=!saveOK?'无法访问本地存档':hasWorld?'第 '+day()+' 天 · '+tiles.length+' 块甲板':'准备开启第一次航行';
+ }
 }
+function sail(){
+ opening=false;hasWorld=true;pause(false);save();
+ notify(saveOK?'第 '+day()+' 天 · '+phaseName():'本次游戏无法保存');
+}
+function newGame(){
+ if(!hasWorld&&!ended)return sail();
+ if(!confirm('开启新游戏将清空当前自动进度，保留四个手动存档。确定继续？'))return;
+ try{
+  localStorage.removeItem(saveKey);
+  sessionStorage.setItem('raft-farm-start','yes');
+  loadingSlot=true;location.reload();
+ }catch{$('summary').textContent='无法重置，请检查浏览器存储权限'}
+}
+$('newGame').onclick=newGame;
+$('saveGame').onclick=()=>saveList(true);
+$('loadGame').onclick=()=>saveList(false);
 const dayLength=600;
 function phaseName(){
  const t=time%dayLength;return t<360?'白昼':t<420?'黄昏':t<540?'夜晚':'黎明';
 }
 const day=()=>1+Math.floor(time/dayLength);
-const interval=()=>2*Math.max(19,32-time/22);
+const interval=()=>2*Math.max(19,32-time/22)/1.1;
 let total=0;
 function score(){return Math.floor(time)+total*5+hits*30+tiles.length*10}
 $('pause').onclick=()=>pause();
-$('resume').onclick=()=>ended?location.reload():pause(false);
-onblur=()=>{if(!ended){resetInput();save();if(!$('port').hidden)leave();pause()}};
+$('resume').onclick=()=>ended?newGame():sail();
+onblur=()=>{if(!ended){resetInput();save();if($('port').hidden)pause()}};
 document.addEventListener('visibilitychange',()=>{if(document.hidden)onblur()});
 addEventListener('pagehide',save);
 onkeydown=e=>{
@@ -341,7 +371,7 @@ function pay(cost){
  if(cost.some((n,i)=>n>bag[i])){notify('材料不足，继续打捞');return false}
  cost.forEach((n,i)=>bag[i]-=n);return true;
 }
-let building=false,spear=false,shark=null,nextRaid=64,hits=0;
+let building=false,spear=false,shark=null,nextRaid=64/1.1,hits=0;
 const dirs=[[1,0],[-1,0],[0,1],[0,-1]];
 const around=t=>dirs.map(([x,y])=>({x:t.x+x,y:t.y+y}));
 function sites(){
@@ -447,7 +477,7 @@ function display(){
 function finish(msg){
  ended=true;save();pause();$('title').textContent=msg;$('resume').textContent='重新出海';
 }
-// 只对实际位移计费。满饱食保护及回血用游戏时间，不乘难度系数。
+// 静止时间累计到 30 秒时结算，暂停期间不计时。
 function survive(dt,moved){
  const factor=1+Math.min(.55,time/900);
  if(moved){
@@ -456,6 +486,12 @@ function survive(dt,moved){
   const active=stats[1]<100?dt:elapsed<1e-8?0:Math.min(dt,elapsed);
   stats[1]=Math.max(0,stats[1]-active*rate);
   stats[2]=Math.max(0,stats[2]-dt*rate*.6);
+ }else{
+  L.idleSeconds+=dt;
+  if(L.idleSeconds>=30-1e-8){
+   L.idleSeconds=Math.max(0,L.idleSeconds-30);
+   for(const i of [1,2])stats[i]=Math.max(0,stats[i]-1);
+  }
  }
  if(!stats[1]||!stats[2])stats[0]=Math.max(0,stats[0]-dt*factor*4);
  if(stats[1]===100&&stats[0]>0&&stats[0]<100){
@@ -470,7 +506,7 @@ function survive(dt,moved){
 }
 const logbook={nets:[],tools:{},pantry:{},armory:{},healTime:0,fullUntil:60,ore:0,coral:0,gold:0,maps:0,visits:0,catches:0,rare:0,quest:0,
  offer:0,taskDay:0,shop:0,trip:null,fish:null,tripAt:0,spot:0,bottle:0,mission:null};
-const L=logbook;
+const L=logbook;L.idleSeconds=0;L.harvests={};
 Object.assign(L,{weapon:'木矛',dur:15,level:0,look:0,coat:0,sound:false,stormAt:48,stormEnd:0});
 let swing=0,flash=0;
 const storm=()=>time<L.stormEnd;
@@ -478,7 +514,64 @@ const gear={
  木矛:[1,15,3,1,0],弓箭:[1,24,4,3,1],鱼叉:[2,20,3,2,2],金属长矛:[3,32,2,1,5]
 };
 // 库存只保存数量和物品类型，面板在打开时读取当前存档中的材料与渔获。
-const provisions={烤兽肉:[55,4],淡水:[0,50],土豆:[40,0],西瓜:[18,38],椰子:[25,25],鲜椰汁:[0,12],补给餐:[100,100]};
+const provisions={烤兽肉:[55,4],淡水:[0,50],椰子:[25,25],鲜椰汁:[0,12],补给餐:[100,100]};
+const cropGrades=['普通','优良','稀有','史诗'];
+// 名称、等级、分钟、饱食、水分、图标、果实颜色
+const crops=[
+ ['胡萝卜',0,20,10,3,'🥕',0xff762a],['土豆',0,20,14,1,'🥔',0xc78e46],
+ ['黄瓜',0,22,5,12,'🥒',0x389f52],['番茄',0,25,8,10,'🍅',0xe74429],
+ ['玉米',1,30,20,3,'🌽',0xffca35],['草莓',1,32,12,12,'🍓',0xe32a42],
+ ['南瓜',1,35,25,5,'🎃',0xff8922],['西瓜',2,40,12,30,'🍉',0x3d992f],
+ ['菠萝',2,45,22,20,'🍍',0xf7ab26],['葡萄',2,50,20,25,'🍇',0x803dae],
+ ['火龙果',3,55,30,30,'火',0xef3787],['蜜瓜',3,60,35,35,'🍈',0xd5dc65]
+];
+for(const [name,,minutes,f,d] of crops){
+ provisions[name]=[f,d];provisions['黄金'+name]=[2*f,2*d];
+}
+function seedDrop(kind){
+ if(random()>=(kind===0 ? .30 : kind===3 ? .45 : 0))return '';
+ const roll=random(),grade=roll<.45?0:roll<.75?1:roll<.92?2:3;
+ const pool=crops.filter(row=>row[1]===grade);
+ return pool[Math.floor(random()*pool.length)][0]+'种子';
+}
+function garden(t){
+ if(!t.crop){
+  const seeds=crops.filter(([n])=>L.pantry[n+'种子']>0);
+  if(!seeds.length)info('暂无种子 · 上岛砍树或采集灌木可获得种子');
+  for(const [n,g,m] of seeds)choice(n+'种子 ×'+L.pantry[n+'种子']+' · '+cropGrades[g]+' '+m+'分钟',()=>{
+   if(t.crop||!transact({[n+'种子']:-1}))return;
+   t.crop=n;t.ripe=time+m*60;
+   t.golden=random()<.01;t.returnsSeed=random()<.6;
+   leave();notify('种下了'+n+' · '+m+'分钟后成熟');
+  });
+  return;
+ }
+ const left=Math.ceil(t.ripe-time);
+ if(left>0)return info(t.crop+' · '+Math.floor(left/60)+'分'+left%60+'秒后成熟');
+ choice('采收 '+t.crop,()=>{
+  const n=t.crop,item=(t.golden?'黄金':'')+n,loot={[item]:1};
+  if(t.returnsSeed)loot[n+'种子']=1;
+  if(!transact(loot))return;
+  L.harvests[item]=(L.harvests[item]||0)+1;
+  const gold=t.golden,extra=t.returnsSeed?' · '+n+'种子 +1':'';
+  for(const field of ['crop','ripe','golden','returnsSeed'])delete t[field];
+  leave();notify((gold?'✦ 稀有收获 · ':'采收 ')+item+' +1'+extra,4);
+  if(gold){$('tip').classList.add('rareLoot');tone(930,.4)}
+ },true);
+}
+function cropBook(gold){
+ page('农作物图鉴 · '+Object.keys(L.harvests).length+'/24');
+ $('panel').classList.add('guide');$('tabs').hidden=false;$('tabs').replaceChildren();
+ for(const g of [false,true])choice(g?'黄金':'普通',()=>cropBook(g),g===gold,$('tabs'));
+ for(const [n,g,m] of crops){
+  const item=(gold?'黄金':'')+n,count=L.harvests[item]||0,[f,d]=provisions[item];
+  const card=document.createElement('section');
+  card.className=count?(gold?'gilded':''):'locked';
+  card.innerHTML=count?'<b>'+item+'</b><br>'+cropGrades[g]+' · '+m+'分钟<br>饱食 +'+f+' · 水分 +'+d+'<br>累计采收 '+count:'<b>？</b><br>尚未采收';
+  card.prepend(iconFor(item,!count));$('content').append(card);
+ }
+ choice('返回菜单',hub);
+}
 function put(name,n=1){L.pantry[name]=(L.pantry[name]||0)+n}
 function eat(f,d){
  const prior=stats[1];
@@ -488,7 +581,7 @@ function eat(f,d){
 function packPage(index){
  page('背包');$('panel').classList.add('pack');
  $('tabs').hidden=false;$('tabs').replaceChildren();
- ['物品','制作','建造','装备'].forEach((name,i)=>choice(name,[inventory,craft,workshop,arsenal][i],i===index,$('tabs')));
+ ['物品','制作与建造','装备'].forEach((name,i)=>choice(name,[inventory,craft,arsenal][i],i===index,$('tabs')));
 }
 function itemArt(type,id){
  const pic=document.createElement('canvas');pic.width=120;pic.height=110;
@@ -597,11 +690,28 @@ function transact(delta,prefer=-1){
  for(const [n,v] of Object.entries(delta))change(n,v);
  L.slots=grid;refresh();return true;
 }
-function iconFor(name){
+function iconFor(name,silhouette=false){
  const idx=names.indexOf(name),id=rawId(name),cooked=name.startsWith('烤')?rawId(name.slice(1)):undefined;
  const pic=itemArt(idx>=0?idx:id!==undefined?'鱼':cooked!==undefined?'熟鱼':name,id??cooked);
  const ctx=pic.getContext('2d');
  ctx.setTransform(1,0,0,1,0,0);
+ const golden=name.startsWith('黄金'),seed=name.endsWith('种子');
+ const fruit=crops.find(row=>row[0]===name.replace(/^黄金|种子$/g,''));
+ if(fruit){
+  ctx.clearRect(0,0,120,110);
+  ctx.fillStyle=golden?'#ffce47':seed?'#e3bd7e':'#e2f3cb';
+  ctx.strokeStyle=golden?'#b97509':'#254d43';ctx.lineWidth=6;
+  if(!silhouette){ctx.beginPath();ctx.roundRect(10,6,100,98,seed?10:44);ctx.fill();ctx.stroke()}
+  ctx.font='bold 64px sans-serif';ctx.textAlign='center';ctx.fillStyle='#20404a';
+  if(fruit[0]==='火龙果'){
+   ctx.fillStyle='#d5246e';ctx.beginPath();ctx.ellipse(60,56,28,36,-.4,0,2*PI);ctx.fill();
+   ctx.fillStyle='#83bd36';for(const [x,y] of [[31,14],[48,42],[71,58],[36,64]]){
+    ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+19,y+17);ctx.lineTo(x+9,y+21);ctx.fill();
+   }
+  }else ctx.fillText(fruit[5],60,78);
+  if(!silhouette&&(seed||golden)){ctx.fillStyle=golden?'#94580c':'#206341';ctx.font='bold 38px sans-serif';ctx.fillText(seed?'种':'★',94,103)}
+  return pic;
+ }
  if(name==='钩子'||plans[name]){
   ctx.clearRect(0,0,120,110);
   ctx.strokeStyle='#132f42';ctx.lineWidth=9;ctx.fillStyle='#e3ac57';
@@ -778,10 +888,6 @@ function recipe(name,t){
   info(upgrade?'强化成功':'已制作并拿出'+name);
  }};
 }
-function craft(selected){
- packPage(1);
- recipes(['方向盘','工作台','烤架','净水器','木矛','地板','小屋','储物箱','菜圃','围栏'].map(n=>recipe(n)),selected);
-}
 function benchMenu(t,selected='斧头'){
  if(!bench(t))return;
  page('工作台');$('tabs').hidden=false;$('tabs').replaceChildren();
@@ -844,12 +950,12 @@ function makeKit(name,t){
  if(name==='金属加固件'){benchMenu(t,name);info('已入包 · 共 '+L.kits[name]+' 件');return}
  beginPlace(name);
 }
-function workshop(){
- packPage(2);
+function craft(selected){
+ packPage(1);
  const rows=[];
  for(const [name,n] of Object.entries(L.kits))if(n&&plans[name])rows.push({name:'摆放 '+name,icon:name,desc:plans[name][4],caption:'已制作 × '+n,action:'拿出',run:()=>beginPlace(name)});
- for(const name of ['地板',...Object.keys(plans).filter(n=>n!=='地板'&&!stationItems.includes(n))])rows.push(recipe(name));
- recipes(rows);reclaimOptions();
+ for(const name of ['木矛','地板',...Object.keys(plans).filter(n=>n!=='地板'&&!stationItems.includes(n))])rows.push(recipe(name));
+ recipes(rows,selected);reclaimOptions();
 }
 function selectItem(name){
  const i=L.slots.findIndex(s=>s?.name===name);
@@ -1138,7 +1244,7 @@ function equip(name){
  if(v){selectItem(name);L.weapon=name;L.dur=v.dur;L.level=v.level}
 }
 function arsenal(){
- packPage(3);
+ packPage(2);
  info(spear?'已装备 '+L.weapon+' · 伤害 '+(gear[L.weapon][0]+L.level)+' · 耐久 '+L.dur+' · 强化 +'+L.level:'选择武器装备，或前往制作页');
  for(const [name,v] of Object.entries(L.armory)){
   const active=spear&&name===L.weapon;
@@ -1177,10 +1283,10 @@ function tone(freq,duration=.13,level=.045,type='sine'){
  g.gain.exponentialRampToValueAtTime(.0001,at+duration);o.start(at);o.stop(at+duration+.02);
 }
 let lastSave=0,saveOK=true;
-const saveKey='raft-world-'+release;
+const saveKey='raft-world-farm-v2';
 // 只保存数据。重载时恢复鲨鱼与地板的引用，不保存 DOM 和指针状态。
 // 四份手动快照使用独立键。自动保存、死亡和版本迁移都不会改写它们。
-const manualKeys=Array.from({length:4},(_,i)=>'raft-manual-v1-'+i);
+const manualKeys=Array.from({length:4},(_,i)=>'raft-manual-v2-'+i);
 let loadingSlot=false,restoredDrift=false,manualRestore=false;
 function snapshot(){
  recordBuild();
@@ -1190,7 +1296,7 @@ function snapshot(){
 function manualPage(title){
  page(title);$('panel').classList.add('archives');
  $('tabs').hidden=false;$('tabs').replaceChildren();
- choice('返回菜单',hub,false,$('tabs'));
+ choice(opening?'返回首页':'返回暂停',leave,false,$('tabs'));
 }
 function getSlot(i){
  const raw=localStorage.getItem(manualKeys[i]);
@@ -1202,7 +1308,7 @@ function getSlot(i){
  }catch{return {bad:true,name:'存档无法读取'}}
 }
 function saveList(writing,msg=''){
- manualPage(writing?'保存游戏':'读取存档');
+ manualPage(writing?'保存存档':'读取存档');
  let slots;
  try{slots=manualKeys.map((_,i)=>getSlot(i))}catch{return info('浏览器未允许本地存储')}
  const used=slots.filter(Boolean).length;
@@ -1266,7 +1372,7 @@ function confirmSlot(i,s,remove,writing){
  },true);
 }
 function save(){
- if(!saveOK||loadingSlot)return;
+ if(opening||!saveOK||loadingSlot)return;
  try{
   if(ended){localStorage.removeItem(saveKey);return}
   localStorage.setItem(saveKey,JSON.stringify(snapshot()));
@@ -1394,7 +1500,7 @@ function storage(t){
 
 function restore(){
  try{
-  const raw=localStorage.getItem(saveKey)||localStorage.getItem('raft-world-'+previousRelease);
+  const raw=localStorage.getItem(saveKey);
   const d=JSON.parse(raw);
   if(raw&&!d?.tiles?.length)throw Error('存档内容不完整');
   if(!d?.tiles?.length)return;
@@ -1414,7 +1520,7 @@ function restore(){
    shark.t=shark.t.house==='收集网'?netAt(shark.t):tile(shark.t);
    if(!shark.t||shark.t.armored)shark=null;
   }
-  refresh();pause();$('title').textContent='欢迎回来 · 第 '+day()+' 天';
+  refresh();hasWorld=true;
  }catch{saveOK=false}
 }
 function tickWorld(dt){
@@ -1439,7 +1545,7 @@ function stock(){
  $('stock').textContent='木 '+bag[0]+' · 塑 '+bag[1]+' · 叶 '+bag[2]+' · 鱼 '+bag[3]+' ｜ 矿 '+L.ore+' · 珊瑚 '+L.coral+' · 金 '+L.gold;
 }
 function page(title,info=''){
- $('panel').classList.remove('pack','inventory','bench','storage','badges','archives');$('tabs').hidden=true;
+ $('panel').classList.remove('pack','inventory','bench','storage','badges','archives','guide');$('tabs').hidden=true;
  resetInput();paused=true;keys.clear();$('port').hidden=false;
  $('heading').textContent=title;$('content').innerHTML=info;$('choices').replaceChildren();
  $('note').textContent=saveOK?'':'浏览器禁止本地存档';stock();
@@ -1452,6 +1558,7 @@ function choice(name,fn,hot=false,parent=$('choices')){
  return btn;
 }
 function leave(){
+ if(!$('veil').hidden){$('port').hidden=true;return}
  const held=L.slots[L.active]?.name;
  if(gear[held]&&L.armory[held])equip(held);
  if(hook&&held!=='钩子'){cancelHold();hook=null}
@@ -1462,7 +1569,7 @@ function info(msg){$('note').textContent=msg}
 
 function hub(){
  page('航海日志','<p>第 '+day()+' 天 · '+score()+' 分 · 打捞 '+total+' 件</p>');
- choice('保存游戏',()=>saveList(true),true);choice('读取存档',()=>saveList(false));
+ choice('农作物图鉴',()=>cropBook(false),true);
  choice('打开背包',inventory,true);
  choice('船员换装',wardrobe);
  if(L.trip)choice('继续探索',explore,true);
@@ -1501,18 +1608,7 @@ function inspect(t){
  if(['净水器','烤架'].includes(t.house))return machineMenu(t);
  page(t.house,plans[t.house][4]);
  if(t.house==='储物箱')return storage(t);
- if(t.house==='菜圃'){
-  if(t.crop){
-   if(time<t.ripe)info(t.crop+' · '+Math.ceil(t.ripe-time)+' 秒后成熟');
-   else choice('采收 '+t.crop,()=>{
-    const coconut=t.crop==='椰子树';
-    if(!transact(coconut?{木板:4,椰子:1}:{[t.crop]:1}))return;delete t.crop;leave();notify('采收完成 · 已放入背包');
-   },true);
-  }else ['土豆','西瓜','椰子树'].forEach((crop,i)=>choice(crop+' · 1 叶 '+(15+i*10)+'秒',()=>{
-   if(!bag[2])return info('需要叶子');
-   bag[2]--;t.crop=crop;t.ripe=time+15+i*10;leave();notify('种下了'+crop);
-  }));
- }
+ if(t.house==='菜圃')garden(t);
  choice('收回设施',()=>takeBack(t));
 }
 function trade(){
@@ -1638,13 +1734,6 @@ function rollFish(r=random(),side=random(),spark=random()){
  return grade*2+(side<.5?0:1)+(spark<.02?10:0);
 }
 L.fishBag=Array(20).fill(0);L.seen=Array(20).fill(0);L.meal=-1;
-const bookKey='raft-book-'+release;
-function readBook(){
- try{
-  const old=JSON.parse(localStorage.getItem(bookKey)||localStorage.getItem('raft-book-'+previousRelease));
-  if(old?.length===20)L.seen=L.seen.map((n,i)=>Math.max(n,old[i]));
- }catch{}
-}
 const legacyFish=()=>bag[3]-L.fishBag.reduce((a,b)=>a+b,0);
 // 交易和疗伤优先消耗旧库存，永不自动消耗闪光鱼。
 function spendFish(n){
@@ -1702,7 +1791,7 @@ function landFish(q){
  const id=q.id,n=spear&&L.weapon==='鱼叉'?2:1;
  if(!transact({[titleOf(id)]:n}))return false;
  L.catches++;if(tier(id)>=2)L.rare++;L.seen[id]+=n;
- try{localStorage.setItem(bookKey,JSON.stringify(L.seen))}catch{}
+
  notify(titleOf(id)+' × '+n,2.6);save();return true;
 }
 $('cast').oncontextmenu=e=>e.preventDefault();
@@ -2026,11 +2115,13 @@ function haul(){
  const tool=toolFor(t.kind);
  if(tool&&(L.slots[L.active]?.name!==tool||!L.tools[tool]))return notify('请先拿出'+tool+' · 在工作台制作');
  const loot=[{木板:4,鲜椰汁:1},{矿石:1},{矿石:4},{叶子:4},{金币:12,珊瑚:2}];
+ if(t.seed===undefined&&(t.kind===0||t.kind===3))t.seed=seedDrop(t.kind);
+ if(t.seed)loot[t.kind][t.seed]=1;
  if(!transact(loot[t.kind]))return;
  if(tool){L.tools[tool]--;if(!L.tools[tool])delete L.tools[tool]}
  t.gone=true;
  const rewards=['木板 +4 · 鲜椰汁 +1','矿石 +1','矿石 +4','叶子 +4','金币 +12 · 珊瑚 +2'];
- notify(rewards[t.kind]+(tool?' · '+tool+(L.tools[tool]?' 耐久 '+L.tools[tool]:'已损坏'):''));tone(680);refresh();save();
+ notify(rewards[t.kind]+(t.seed?' · '+t.seed+' +1':'')+(tool?' · '+tool+(L.tools[tool]?' 耐久 '+L.tools[tool]:'已损坏'):''));tone(680);refresh();save();
 }
 function stopDrive(){
  driving=false;resetInput();keys.clear();save();
@@ -2137,7 +2228,7 @@ function navigation(){
  $('hot').hidden=driving;
 }
 function chart(){
- page('海图 · '+seaMap.islands.length+' 座岛','<p>在背包用 5 木板、2 塑料制作方向盘，装在甲板边缘后靠近它，点操控木筏。左摇杆前进、倒车和转向。按航向提示靠岸，停船后从跳板走上沙滩。可倒车离岛。</p>');
+ page('海图 · '+seaMap.islands.length+' 座岛');
  seaMap.islands.forEach((t,i)=>choice((i+1)+' · '+islandNames[t.type]+' '+Math.round(dist(t,seaMap)*2)+'米 '+(t.visited?'剩 '+t.nodes.filter(n=>!n.gone).length+' 处':'未探索'),()=>{
   seaMap.target=i;chart();info('目标已更新');
  },i===seaMap.target));
@@ -2292,6 +2383,7 @@ function moveTo(p,target,step){
  return d<=step;
 }
 function update(dt){
+ if(time>until&&$('tip').classList.contains('rareLoot'))$('tip').classList.remove('rareLoot');
  time+=dt;const oldX=seaMap.x,oldY=seaMap.y;if(!ended&&!shore&&!driving)raid(dt);else if(shore||driving)nextRaid+=dt;if(ended)return;
  tickWorld(dt);reel();
  let dx=+ (keys.has('d')||keys.has('arrowright'))-(keys.has('a')||keys.has('arrowleft'));
@@ -2345,7 +2437,7 @@ function update(dt){
  }
  if(driving&&time>until)$('tip').textContent=shore?'倒车离岸 · 松手停船':'上推前进 · 左右转向 · 下拉倒车';
  else if(ashore()&&time>until)$('tip').textContent='走近资源采集 · 沿跳板返回';
- else if(shark)$('tip').textContent=direction(shark.t)+' '+partName(shark.t)+' · '+(shark.giant?'巨鲨':'鲨鱼')+(shark.eta>5?'逼近 · 弓箭可先射击':'啃咬 · '+Math.ceil(shark.eta)+' 秒')+(holdingWeapon()?' · 点攻击':' · 请拿出武器');
+ else if(shark&&!$('tip').classList.contains('rareLoot'))$('tip').textContent=direction(shark.t)+' '+partName(shark.t)+' · '+(shark.giant?'巨鲨':'鲨鱼')+(shark.eta>5?'逼近 · 弓箭可先射击':'啃咬 · '+Math.ceil(shark.eta)+' 秒')+(holdingWeapon()?' · 点攻击':' · 请拿出武器');
  else if(building&&time>until)$('tip').textContent=building+' · 青色可放，红色不可放';
  else if(building)return;
  else if(time>until&&stats[2]<25) $('tip').textContent='快用净水器制水并饮用！';
@@ -2743,14 +2835,14 @@ function deck(t,only=false){
  }
  if(t.crop){
   const z=.22;
-  if(t.crop==='椰子树'){palmTree(P(0,0,z),.6,true,time>=t.ripe);return}
+  
   for(let j=0;j<8;j++){
    const a=PI*j/4;
    blob(P(.18*cos(a),.18*sin(a),z+.09),.18,.083,.042,j%2?0x439240:0x79bf38,a);
   }
   if(time>=t.ripe)for(let j=-1;j<=1;j++){
    if(t.crop==='西瓜')blob(P(j*.22,0,z+.17),.108,.15,.12,0x3d992f);
-   else blob(P(j*.18,0,z+.16),.109,.08,.081,0xe79843,.72*j);
+   else blob(P(j*.18,0,z+.16),.109,.08,.081,crops.find(row=>row[0]===t.crop)?.[6]??0xe79843,.72*j);
   }
  }
 }
@@ -3138,17 +3230,20 @@ function draw(){
  flush();if(building)ghost();gl.clear(gl.DEPTH_BUFFER_BIT);if(!driving)hands();flush();
 }
 
-// 本次升级不删除旧档。新版存储成功后再切换版本指针。
-let previousRelease;
-try{previousRelease=localStorage.getItem('raft-release')}catch{saveOK=false}
-restore();if(!manualRestore)readBook();setupSea();syncScreen();if(!restoredDrift)populate();refresh();display();save();
+// 一次性清理本游戏历史版本。新存档使用稳定的独立键。
+let startFresh=false;
 try{
- if(saveOK&&localStorage.getItem(saveKey)){
-  localStorage.setItem(bookKey,JSON.stringify(L.seen));
-  localStorage.setItem('raft-release',release);
+ if(!localStorage.getItem('raft-farm-reset-v2')){
+  for(const k of Object.keys(localStorage)){
+   if(/^raft-(?:(?:world|book)-[a-z0-9]+-[a-z0-9]+|manual-v1-[0-3]|release)$/.test(k))localStorage.removeItem(k);
+  }
+  localStorage.setItem('raft-farm-reset-v2','1');
  }
+ startFresh=sessionStorage.getItem('raft-farm-start')==='yes';
+ sessionStorage.removeItem('raft-farm-start');
 }catch{saveOK=false}
-notify(!saveOK?'无法保存进度 · 请检查浏览器存储空间':L.reserve.some(Boolean)?'旧档已保留 · 打开背包查看暂存箱':paused?'欢迎回来 · 从上次的位置继续':'打捞 5 木板和 2 塑料 · 在背包制作方向盘',7);
+restore();setupSea();syncScreen();if(!restoredDrift)populate();refresh();display();
+if(startFresh||manualRestore)sail();else pause();
 let last=performance.now(),lastFrame=-1,frameWidth,frameHeight;
 function loop(now){
  const dt=Math.max(0,Math.min(.1,(now-last)/1000));last=now;
