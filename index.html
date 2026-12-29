@@ -2771,6 +2771,11 @@ void main(){
   a*=1.+.21*tex.r+.15*tex.g+.17*tex.b;
  }else if(metalness>.5){
   a*=1.+.17*tex.g+.09*tex.b;rough=.28;
+ }else if(grain>4.5){
+  // Wet skin: small variations in reflectance, no rock veins.
+  rough=.19;
+  a*=1.+.04*tex.r;
+  a+=vec3(.11,.17,.19)*pow(1.-max(dot(view,normal),0.),3.);
  }else if(grain>3.5){
   float vein=sin(31.*world.z+tex.b*6.+uv.x*3.+tex.r);
   a*=1.+.28*tex.r+.19*tex.b+.11*tex.g+.065*vein;
@@ -3329,35 +3334,73 @@ function loot(q,p){
 }
 function shark3(){
  const {t,x,y,eta,giant,cool}=shark,k=giant?1.38:1,phase=time*6;
- const bite=eta>5?0:.5+.5*cos(phase);
- const d=.48+.87*k+Math.max(0,eta-5)*.97-bite*.14;
+ const bite=eta>5?0:Math.pow(.5+.5*cos(phase),2);
+ const gape=eta>5?.04:Math.pow(.5+.5*cos(phase+.88),1.4);
+ const d=.48+.9*k+Math.max(0,eta-5)*.97-bite*.18;
  const P=(u,v,z)=>{
-  const side=k*(v+.19*Math.max(u,0)**2*sin(phase-u));
-  return [t.x+x*(d+u*k)-y*side,t.y+y*(d+u*k)+x*side,k*(z+.16*bite*Math.max(0,-u))-.046];
+  const bend=.026*sin(phase-u*2)+.23*Math.max(0,u)**1.55*sin(phase-2.45*u);
+  const roll=.085*cos(phase-u*1.6);
+  const side=k*(v+bend-z*roll);
+  const rise=.035*sin(phase*.5)+.29*bite*Math.max(0,-u);
+  return [t.x+x*(d+u*k)-y*side,t.y+y*(d+u*k)+x*side,k*(z+rise+v*roll)-.057];
  };
- const col=cool>time?0xc8615a:giant?0x2f475c:0x537d93;
- body3(P,[[-1,.02,.03,.12],[-.87,.19,.109,.14],[-.58,.29,.19,.13],[-.28,.36,.33,.025],[.09,.33,.32,0],[.62,.16,.17,0],[.98,.058,.069,0]],16,col,0xcedad4);
- for(const sign of [-1,1]){
-  const tip=P(.21,0,.79);
-  tri(P(-.23,0,.22),P(.02,.067*sign,.28),tip,col);
-  tri(P(.02,.067*sign,.28),P(.32,0,.15),tip,col);
+ const col=0x5000000+(cool>time?0xc8615a:giant?0x2f475c:0x486d84);
+ const belly=0x5d8e4de;
+ // The snout stops above the mouth. A second set of rings hinges at the gills.
+ body3(P,[[-1.055,.003,.004,.142],[-1,.129,.067,.146],[-.87,.213,.112,.172],
+ [-.68,.275,.146,.19],[-.53,.313,.216,.128],[-.32,.347,.303,.04],
+ [-.1,.346,.335,.013],[.14,.309,.31,.006],[.38,.246,.242,.006],[.62,.164,.163,.004],
+ [.82,.093,.102,0],[1.02,.057,.078,0],[1.16,.01,.022,0]],mobile?16:24,col,belly);
+ const jaw=(u,v,z)=>P(u+.058*gape*Math.max(0,-u-.42),v,z-.45*gape*Math.max(0,-u-.46));
+ body3(jaw,[[-.977,.004,.002,.043],[-.92,.149,.041,.007],[-.77,.218,.075,-.033],
+ [-.61,.243,.11,-.074],[-.45,.235,.083,-.11],[-.34,.09,.036,-.12]],10,belly,belly);
+ // Loft the fins along curved leading and trailing edges.
+ function fin(rows,side=0){
+  let prev;
+  for(const [a,b,h,r] of rows){
+   const point=(u,v)=>side?P(u,side*h,.036+v+.056*sin(phase*.62)*h):P(u,v,h);
+   const row=[point(a,0),point(a*.65+b*.35,r),point(b,0),point(a*.65+b*.35,-r)];
+   if(prev)for(let i=0;i<4;i++){const j=(i+1)%4;quad(prev[i],prev[j],row[j],row[i],col)}
+   prev=row;
+  }
  }
- tri(P(.81,0,0),P(1.32,0,.57),P(1.09,0,.01),col);
- tri(P(.89,0,0),P(1.26,0,-.31),P(1.1,0,.04),col);
- for(let i of [-1,1]){
-  tri(P(-.26,.2*i,.02),P(.39,.87*i,.12),P(.22,.25*i,-.035),col);
-  blob(P(-.639,i*.265,.176),.049,.049,.05,0x13212c);
-  blob(P(-.66,i*.297,.19),.017,.017,.017,0xffd178);
-  for(let j=0;j<4;j++)rod(P(-.45+j*.05,i*(.293+j*.011),.18),P(-.41+j*.05,i*(.333+j*.009),.025),.009,0x263d4b);
+ fin([[-.21,.36,.216,.061],[-.126,.254,.365,.047],[-.04,.189,.524,.032],[.067,.165,.67,.016],[.176,.178,.755,.001]]);
+ fin([[.81,1.16,0,.055],[.94,1.17,.145,.038],[1.05,1.166,.29,.021],[1.19,1.25,.444,.013],[1.33,1.332,.556,.001]]);
+ fin([[.88,1.14,0,.038],[1.027,1.17,-.155,.024],[1.265,1.266,-.35,.001]]);
+ for(const i of [-1,1]){
+  fin([[-.31,.21,.225,.046],[-.17,.155,.44,.032],[.014,.188,.629,.021],[.254,.266,.819,.002]],i);
+  blob(P(-.69,i*.257,.202),.043,.045,.044,0x12212c,0,7);
+  blob(P(-.71,i*.289,.215),.012,.013,.012,0xe8faff,0,5);
+  for(let j=0;j<5;j++){
+   const u=-.49+j*.046,w=.297+.009*j;
+   rod(P(u,w*i,.198),P(u+.022,(w+.024)*i,.08),.008,0x263d4b,.004,4);
+  }
  }
- const gap=.04+.156*bite;
- for(let i=-6;i<6;i++){
-  const lip=(a,z)=>P(-.94+.008*a*a,.037*a,z);
-  quad(lip(i,.074),lip(i+1,.074),lip(i+1,.074-gap),lip(i,.074-gap),0x6e1b27);
-  quad(lip(i,.074-gap),lip(i+1,.074-gap),P(-.46,.037*(i+1),-.09),P(-.46,.037*i,-.09),0xe7e8d7);
-  for(const sign of [-1,1]){
-   const z=sign===1?.077:.07-gap;
-   tri(lip(i,z),lip(i+1,z),P(-.957+.008*(i+.5)**2,.037*(i+.5),z-sign*.059),0xfff6cb);
+ const lip=(f,low)=> (low?jaw:P)(-.998+.37*f*f+(low?.034:0),.246*f,low?.036:.078-.025*f*f);
+ for(let i=-8;i<8;i++){
+  const a=i/8,b=(i+1)/8,m=(a+b)/2;
+  quad(lip(a,0),lip(b,0),lip(b,1),lip(a,1),0x591e29);
+  for(let low=0;low<2;low++){
+   const tip=add(lip(m,low),[-x*.018,-y*.018,(low?1:-1)*(.019+.036*gape)]);
+   tri(lip(a,low),lip(b,low),tip,0xfff4d6);
+  }
+ }
+ // Breaking wake and short-lived spray, derived entirely from the swim clock.
+ const count=mobile?24:40;
+ for(let i=0;i<count;i++){
+  const f=(i/count+time*.63)%1,s=i%2?1:-1;
+  const wake=u=>{
+   const point=P(-.62+1.93*u,s*(.275+.318*u+.028*sin(37*u+i)),0);
+   point[2]=-.138+.019*sin(u*16+i);return point;
+  };
+  const a=wake(f),b=wake(f+.047);
+  tri(a,b,add(a,[-y*s*.061,x*s*.061,.013]),i%3?0xbaece6:0xf5fffa);
+  if(eta<=5&&i%3!==1){
+   const q=(time*1.88+i*.381)%1,v=sin(i*23);
+   const point=P(-.72+v*.13,(.28+.49*q)*cos(i*47),0);
+   point[2]=-.12+q*(1-q)*(1.41+.53*v)+bite*.11;
+   const drop=add(point,[0,0,.057]);
+   quad(point,add(point,[.019,.013,.021]),drop,add(point,[-.019,-.013,.02]),0xe3ffff);
   }
  }
  for(const v of [-.46,.46])box3([t.x+v,t.y,.017],.05,.97,.02,0xff552c);
