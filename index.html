@@ -2730,7 +2730,7 @@ void main(){
  float rim=distance(world.xy,beach.xy)-beach.z;
  if(grain>1.5&&grain<2.5&&rim>-.45&&rim<2.&&z<.08){
   float wave=sin(9.*world.x+tm*2.)*.05+cos(11.*world.y-tm)*.033;
-  float wash=rim+.12+wave+.066*sin(2.2*tm);
+  float wash=rim-.24+wave+.066*sin(2.2*tm);
   vec3 shallows=mix(vec3(.27,.82,.79),vec3(.7,.85,.65),smoothstep(-.18,.01,z));
   a=mix(a,shallows,smoothstep(-.12,.05,wash));
   a=mix(a,vec3(.95,1.,.94),.78*(1.-smoothstep(.0,.075,abs(wash))));
@@ -2748,20 +2748,32 @@ void main(){
  vec3 view=normalize(eye-world);
  if(dot(normal,view)<0.)normal=-normal;
  vec2 uv=world.xy+world.z*vec2(.37,.83);
+ if((grain>1.5&&grain<2.5)||grain>3.5)uv+=oceanOffset;
  vec3 tex=texture2D(fieldTex,uv*.73).rgb-.5;
  float metalness=step(2.5,grain)*(1.-step(3.5,grain));
  float rough=.82;
- if(grain==1.){
+ if(abs(grain-1.)<.45){
   vec3 fibre=texture2D(fieldTex,uv*vec2(.34,2.8)).rgb-.5;
   a*=1.+.18*fibre.r+.12*tex.b-.10*rain;
   float wet=1.-smoothstep(-.135,-.025,world.z+.025*tex.b);
   a*=1.-.26*wet;rough=.64-.26*rain-.24*wet;
- }else if(grain==2.){
-  a*=1.+.14*tex.r+.12*tex.g+.16*tex.b;
+  }else if(abs(grain-2.)<.45){
+  float patchy=tex.b*.52+tex.r*.33+tex.g*.06;
+  float shoreLine=rim+beach.z*.185+patchy*1.42;
+  if(rim<-.45&&beach.z>0.){
+   vec3 grass=mix(vec3(.21,.39,.16),vec3(.61,.72,.26),clamp(.56+patchy*1.65,0.,1.));
+   if(color.r>color.g)grass=mix(vec3(.58,.33,.21),vec3(.8,.66,.39),.55+patchy);
+   float stone=1.-smoothstep(.56,.81,abs(normal.z)+.2*patchy);
+   grass=mix(grass,vec3(.49,.43,.34),stone);
+   a=mix(grass,vec3(.93,.79,.55),smoothstep(-.64,.53,shoreLine));
+  }
+  if(rim<-.12)a*=.8+.2*smoothstep(.14,1.22,-rim);
+  a*=1.+.21*tex.r+.15*tex.g+.17*tex.b;
  }else if(metalness>.5){
   a*=1.+.17*tex.g+.09*tex.b;rough=.28;
  }else if(grain>3.5){
-  a*=1.+.29*tex.r+.21*tex.b+.09*tex.g;
+  float vein=sin(31.*world.z+tex.b*6.+uv.x*3.+tex.r);
+  a*=1.+.28*tex.r+.19*tex.b+.11*tex.g+.065*vein;
  }
  normal=normalize(normal+vec3(tex.rg,tex.b)*(.035+.095*step(.5,grain)));
  float phase=(mod(tm,600.)+30.)*3.141593/420.;
@@ -3124,37 +3136,54 @@ function coast3(){
  for(const t of seaMap.islands){
   const s=localIsland(t),d=dist(s,player);
   if(d>350||dot(add(xyz(s),eye,-1),forward)<-t.r-6)continue;
-  const lod=d<t.r+24?2:d<76?1:0;
+  const lod=d<t.r+(mobile?14:24)?2:d<(mobile?62:76)?1:0;
   cached(t,lod+':'+t.nodes.filter(n=>n.gone).length,()=>islandMesh(t,lod),s);
   if(lod===2)wildModels(s);
  }
 }
 // 以岛心为原点建网，远处仅保留轮廓。
+function outcrop(p,w,l,h,col,seed){
+ const n=mobile?6:8;
+ let last;
+ for(let j=0;j<3;j++){
+  const row=[];
+  for(let i=0;i<n;i++){
+   const a=2*PI*i/n+seed+.15*j,r=(1+.16*sin(i*17+seed)+.08*cos(i*7+j))*[.96,1,.61][j];
+   row.push(add(p,[w*(cos(a)*r+.095*j),l*sin(a)*r,h*([-.51,.18,.79][j]+.15*sin(3*a+seed))]));
+  }
+  if(last)for(let i=0;i<n;i++){
+   const k=(i+1)%n;
+   quad(last[i],last[k],row[k],row[i],0x4000000+col);
+   if(j===2)tri(row[i],row[k],add(p,[.12*w,0,h]),0x4000000+col);
+  }
+  last=row;
+ }
+}
 function islandMesh(t,lod){
- const s={x:0,y:0,src:t},N=[18,40,76][lod],rings=[4,11,27][lod];
+ const s={x:0,y:0,src:t},N=(mobile?[16,32,60]:[18,44,84])[lod],rings=(mobile?[4,10,22]:[4,13,30])[lod];
  let prev;
  for(let j=0;j<=rings+1;j++){
   const ring=[];
   for(let i=0;i<N;i++){
    const a=i*PI*2/N,k=j/rings;
-   const r=k*t.r*(1+.12*sin(a*5+t.x)*sin(k*PI));
+   const r=j>rings?t.r+.84+.21*sin(7*a+t.x):k*t.r*(1+.12*sin(a*5+t.x)*sin(k*PI));
    const p={x:r*cos(a),y:r*sin(a)};
-   ring.push(xyz(p,j>rings?-.85:shoreHeight(s,p)));
+   ring.push(xyz(p,j>rings?-.26:shoreHeight(s,p)));
   }
   if(j)for(let i=0;i<N;i++){
    const l=(i+1)%N;
    const palette=t.type===2?[0x9e936d,0x928668,0xaa9d76]:[0x76a848,0x7eae43,0x80ac4d];
    const steep=Math.abs(prev[i][2]-ring[i][2])>t.r/rings*.65;
-   const col=steep?(t.type===2?0xb96e45:0x897e68):j/rings>.81?(j===rings?0xf3ce8a:0xf9de9f):palette[(j*17+i*7)%3];
+   const col=steep?(t.type===2?0xb96e45:0x897e68):j/rings>.92?(j===rings?0xf3ce8a:0xf9de9f):palette[(j*17+i*7)%3];
    quad(prev[i],ring[i],ring[l],prev[l],col+0x2000000);
   }
   prev=ring;
  }
- if(lod===2)for(let j=0;j<480;j++){
+ if(lod===2)for(let j=0;j<(mobile?275:530);j++){
   const a=j*2.399+rings,r=t.r*(.16+.76*((j*53)%173)/173);
   const p={x:r*cos(a),y:r*sin(a)},z=shoreHeight(s,p);
   if(j%11===0&&r<t.r*.71&&z>t.peak*.42){
-   for(let k=0;k<3;k++)blob([p.x+.19*k,p.y,z+.04],.34,.33,.34+.18*sin(j+k),t.type===2?0xb25d39:0x807660,a,6);
+   for(let k=0;k<3;k++)outcrop([p.x+.19*k,p.y,z+.04],.34,.33,.34+.18*sin(j+k),t.type===2?0xb25d39:0x807660,a+k);
   }else if(j%5===0&&r<t.r*.8){
    for(let k=0;k<6;k++){
     const b=a+k*1.047;
@@ -3166,29 +3195,44 @@ function islandMesh(t,lod){
  for(const n of t.nodes){
   if(n.gone)continue;
   const z=shoreHeight(s,n),p=(x,y,h)=>[n.x+x,n.y+y,z+h];
-  if(!lod&&n.kind!==0)continue;
+  if(!lod){
+   if(n.kind===0){
+    rod(p(0,0,0),p(.14,0,1.9*n.scale),.13,wood,.065,4);
+    blob(p(.14,0,2*n.scale),1,.86,.75,0x39794a,0,5);
+   }
+   continue;
+  }
   if(n.kind===0){
    if(t.type===1||z>t.peak*.55){
     const h=2.2*n.scale;
-    rod(p(0,0,-.12),p(0,0,h),.17,0x705033,.095);
+    const lean=.16*sin(n.x);
+    rod(p(0,0,-.12),p(lean,0,h*.54),.195,0x4573725,.131);
+    rod(p(lean,0,h*.54),p(0,0,h+.28),.133,0x46e4a2b,.062);
+    if(lod===2)for(let i=0;i<5;i++)rod(p(0,0,.39),p(.39*cos(i*2.4),.39*sin(i*2.4),-.065),.088,0x463402a,.031,4);
     for(let j=0;j<5;j++){
      const a=j*2.4;
      const top=p(.56*cos(a),.56*sin(a),h+.22*j);
-     rod(p(0,0,h*.58),top,.075,0x754628,.025);
-     blob(top,.86,.78,.68,[0x32774a,0x388d45,0x60a347,0x438e40,0x8cb947][j],a,6);
+     rod(p(lean,0,h*.54),top,.075,0x754628,.025);
+     const foliage=[0x245e49,0x357745,0x438e40,0x72a544,0x9ebe4c][j];
+     blob(top,.91-.056*j,.73,.52+.085*cos(j),foliage,a,6);
+     if(lod===2)for(let v=0;v<7;v++){
+      const b=v*2.4+a;
+      const leaf=(r,s,d)=>add(top,[r*cos(b)-s*sin(b),r*sin(b)+s*cos(b),d]);
+      quad(leaf(.41,0,.19),leaf(.73,.16,.085),leaf(1.01,0,-.13),leaf(.7,-.16,.14),foliage);
+     }
     }
    }else palmTree(p(0,0,0),n.scale,lod===2,true);
   }
   else if(n.kind===4)chest(p);
   else if(n.kind===3){
    for(let i=-1;i<=1;i++)blob(p(i*.22,0,.22),.29,.33,.34-i*i*.12,i?0x418b45:0x83cf38,0,6);
-   if(lod===2)for(let j=0;j<12;j++){
+   if(lod===2)for(let j=0;j<(mobile?6:12);j++){
     const a=j*2.4;
-    blob(p(.36*cos(a),.26*sin(a),.35+.13*sin(j)),.19,.07,.041,j%2?0x388739:0x83c743,a,5);
+    blob(p(.36*cos(a),.26*sin(a),.31+.11*sin(j)),.19,.07,.041,j%2?0x388739:0x83c743,a,5);
    }
-   if(lod===2)for(let j=0;j<5;j++)blob(p(.22*cos(j*2),.22*sin(j*2),.48+.08*sin(j)),.044,.044,.048,0xe55e39,0,5);
+   if(lod===2)for(let j=0;j<5;j++)blob(p(.22*cos(j*2),.22*sin(j*2),.44+.06*sin(j)),.044,.044,.048,0xe55e39,0,5);
   }else{
-   for(let i=0;i<3;i++)blob(p(.25*cos(i*2),.21*sin(i*2),.13),.41,.32,n.scale*(.51-.11*i),[0x69777a,0x97a29d,0x84948f][i],i,6);
+   for(let i=0;i<3;i++)outcrop(p(.25*cos(i*2),.21*sin(i*2),.13),.41,.32,n.scale*(.51-.11*i),[0x69777a,0x97a29d,0x84948f][i],i+n.x);
    if(n.kind===2)for(const i of [-1,0,1]){
     const top=p(.28*i,0,.77-.2*i*i);
     rod(p(.12*i,0,.19),top,.137,i?0x269eac:0x4fcad4,.1,5);
@@ -3200,19 +3244,20 @@ function islandMesh(t,lod){
 function palmTree(base,k,near,fruit){
  const P=(x,y,h)=>add(base,[x,y,h],k);
  const trunk=t=>P(.32*t*t,.08*sin(PI*t),t*2.45);
- const count=near?12:3;
+ const count=near?(mobile?7:12):3;
  for(let j=0;j<count;j++){
   const a=j/count;
   rod(trunk(a),trunk((j+1)/count),(.14-a*.056)*k,j%2?0x85502d:0x9c673c,(.118-a*.056)*k,6);
  }
  const top=trunk(1);
- for(let j=0;j<10;j++){
+ for(let j=0;j<(near?13:8);j++){
   const a=2.4*j,dir=[cos(a),sin(a),0],side=[-sin(a),cos(a),0],l=k*(1.01+.34*cos(j));
-  const point=(t,width)=>add(add(add(top,dir,t*l),side,width*k),[0,0,k*(1.18*t-(1.3+.43*sin(j))*t*t)]);
-  const steps=near?8:3;
+  const point=(t,width)=>add(add(add(top,dir,t*l),side,width*k),[0,0,k*((j<8?1.12:1.7)*t-(1.36+.43*sin(j))*t*t-.31*Math.abs(width))]);
+  const steps=near?(mobile?6:9):3;
+  if(near)for(let i=0;i<3;i++)rod(point(i*.3,0),point((i+1)*.3,0),.018*k,0x8ea642,.009*k,4);
   for(let i=0;i<steps;i++)for(const v of [-1,1]){
    const t=i/steps,u=(i+1)/steps,b=.19*v*sin(PI*(t+u)/2);
-   quad(point(t,0),point(t+.09,b),point(u+.025,b*.68),point(u,0),v>0?(j%2?0x66af32:0x96c437):0x348839);
+   quad(point(t,0),point(t+.12,b),point(u+.07,b*.83),point(u,0),v>0?(j%2?0x619634:0x8ab640):0x317344);
   }
  }
  if(near&&fruit)for(let i=-1;i<=1;i++)blob(add(top,[i*.13,.06,-.12],k),.091*k,.094*k,.13*k,0x97622b);
