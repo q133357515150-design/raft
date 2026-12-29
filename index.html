@@ -281,6 +281,11 @@ main:has(#veil:not([hidden]))>:not(#veil,#port){visibility:hidden}
 .guide .locked canvas{filter:brightness(0);opacity:.35}
 #tip.rareLoot{background:#693c12;color:#ffe487;outline:2px solid #ffca65}
 @media(max-height:380px){#veil article{padding:10px 20px}#voyage button{min-height:34px}}
+#panel.outfit{width:min(570px,96vw)}
+.outfit #stock,.outfit #note{display:none}
+.outfit #content{float:left;width:35%;border-radius:18px;background:linear-gradient(#b1dad8,#fae9c6);margin-right:8px}
+.outfit #choices{padding:4px}
+@media(max-height:465px){#panel.outfit button{min-height:31px;font-size:12px;padding:5px}}
 </style>
 <canvas id="sea"></canvas>
 <main><div id="hurt" hidden></div><div id="danger" hidden></div><div id="hot"></div><div id="nav" hidden></div><button id="use" hidden></button><div id="reel" hidden>按住收线<div id="lineFill"></div></div><div id="aim"></div><div id="joy"><div></div></div><button id="cast">抛钩</button>
@@ -895,10 +900,10 @@ function benchMenu(t,selected='斧头'){
  recipes([...Object.keys(toolspec),...stationItems,'弓箭','鱼叉','金属长矛','强化武器'].map(n=>recipe(n,t)),selected);
 }
 // 在暂停面板中将同一套建模三角形投影到小画布。
-function modelIcon(name){
- if(!plans[name]&&!toolspec[name])return itemArt(name);
+function modelIcon(name,portrait,t){
+ if(!portrait&&!plans[name]&&!toolspec[name])return itemArt(name);
  const start=size,faces=[];
- if(name==='金属加固件')edging({x:0,y:0});
+ if(portrait)sailor(t);else if(name==='金属加固件')edging({x:0,y:0});
  else if(toolspec[name])toolModel(name,[0,0,0],[0,0,.8],[1,0,0],1);
  else if(name==='方向盘')wheel({x:0,y:0,wheelAngle:0});
  else if(['净水器','烤架'].includes(name))device({x:0,y:0,house:name});
@@ -907,16 +912,23 @@ function modelIcon(name){
  for(let i=start;i<size;i+=18){
   const pts=[];let depth=0;
   for(let j=i;j<i+18;j+=6){
-   const [x,y,z]=data.subarray(j,j+3),u=x*.82-y*.57,v=(x*.57+y*.82)*.5-z*.87;
+   const [x,y,z]=data.subarray(j,j+3),u=x*.82-y*.57,v=portrait?(x*.57+y*.82)*.16-z:(x*.57+y*.82)*.5-z*.87;
    x0=Math.min(x0,u);x1=Math.max(x1,u);y0=Math.min(y0,v);y1=Math.max(y1,v);
-   pts.push([u,v]);depth+=x*.57+y*.82+z*.58;
+   pts.push([u,v]);depth+=x*.57+y*.82+z*(portrait?.16:.58);
   }
   faces.push({pts,depth,color:'rgb('+[data[i+3]%2,data[i+4],data[i+5]].map(v=>Math.round(v*255)).join(',')+')'});
  }
  size=start;
- const pic=document.createElement('canvas');pic.width=pic.height=160;
- const ctx=pic.getContext('2d'),scale=144/Math.max(x1-x0,y1-y0);
- ctx.translate(80,80);ctx.scale(scale,scale);ctx.translate(-(x0+x1)/2,-(y0+y1)/2);
+ const pic=portrait||document.createElement('canvas');
+ if(!portrait)pic.width=pic.height=160;
+ const ctx=pic.getContext('2d'),scale=portrait?146:144/Math.max(x1-x0,y1-y0);
+ if(portrait){
+  ctx.resetTransform();ctx.clearRect(0,0,280,320);
+  ctx.fillStyle='#32455344';ctx.beginPath();ctx.ellipse(140,298,50,9,0,0,2*PI);ctx.fill();
+  ctx.translate(140,298);ctx.scale(scale,scale);
+ }else{
+  ctx.translate(80,80);ctx.scale(scale,scale);ctx.translate(-(x0+x1)/2,-(y0+y1)/2);
+ }
  for(const {pts,color} of faces.sort((a,b)=>a.depth-b.depth)){
   ctx.fillStyle=ctx.strokeStyle=color;ctx.lineWidth=.5/scale;ctx.beginPath();
   for(const p of pts)ctx.lineTo(...p);ctx.closePath();ctx.fill();ctx.stroke();
@@ -1259,8 +1271,70 @@ function arsenal(){
 
 }
 const skins=['#ffca8d','#925236','#d28b62'],coats=['#146597','#cd3953','#4b9970','#804abf'];
+// Preview uses a separate clock. It cannot move the player or change combat state.
+function sailor(t){
+ const skin=parseInt(skins[L.look].slice(1),16),coat=parseInt(coats[L.coat].slice(1),16);
+ const navy=0x233c54,linen=0xffedcc,leather=0x693b27;
+ const cycle=t%6,stride=sin(t*7)*Math.min(1,Math.max(0,(3-cycle)*3));
+ const leap=Math.max(0,1-((cycle-3.55)/.39)**2);
+ const thrust=Math.max(0,1-((cycle-4.84)/.32)**2);
+ const z=.02*stride*stride+.3*leap;
+ const P=(x,y,h)=>[x,y,h+z];
+ const waist=P(0,0,.66),shoulder=P(0,.025+.07*thrust,1.05);
+ rod(waist,shoulder,.15,coat,.213,10);
+ blob(shoulder,.232,.18,.102,coat,0,9);
+ blob(waist,.18,.128,.118,navy);
+ rod(P(0,0,.682),P(0,0,.734),.168,leather,.171,10);
+ box3(P(0,.17,.709),.068,.02,.049,brass);
+ const H=(x,y,h)=>add(shoulder,[x,y,h]);
+ rod(H(0,0,.02),H(0,0,.21),.086,skin);
+ blob(H(0,0,.089),.165,.162,.059,linen);
+ blob(H(0,.008,.283),.172,.156,.196,skin,0,12);
+ blob(H(0,-.05,.37),.18,.153,.136,0x482c24);
+ blob(H(0,.16,.263),.027,.029,.029,skin);
+ blob(H(0,.147,.214),.032,.009,.007,leather);
+ const cap=[linen,navy,0xc29249][L.look];
+ rod(H(0,0,.394),H(0,0,.478),.181,cap,.193,12);
+ blob(H(0,0,.477),.192,.192,.052,cap,0,12);
+ blob(H(0,.082,.399),L.look===2?.268:.196,.19,.018,navy,0,12);
+ blob(H(0,.188,.438),.027,.014,.025,brass);
+ for(const sign of [-1,1]){
+  const step=stride*sign,lift=.12*Math.max(0,step)+.13*leap;
+  blob(H(sign*.164,0,.272),.029,.035,.048,skin);
+  blob(H(sign*.071,.151,.302),.014,.012,.022,0x192c34);
+  const knee=P(.107*sign,.054+.11*step+.115*leap,.36+lift*.5);
+  const foot=P(.12*sign,.19*step-.11*leap,.093+lift);
+  rod(P(.096*sign,0,.65),knee,.091,navy,.074,8);
+  blob(knee,.075,.076,.074,navy);
+  rod(knee,foot,.073,navy,.056,8);
+  rod(foot,add(foot,[0,0,.119]),.071,leather,.079);
+  blob(add(foot,[0,.046,-.022]),.077,.128,.071,leather);
+  const elbow=H(.277*sign,-.06-.092*step+.158*thrust,.04*leap-.218);
+  const fist=H(.29*sign,sign>0?.178+.253*thrust-.04*step:.066-.18*step,sign>0?-.173+.14*thrust:-.395+.15*leap);
+  rod(H(.168*sign,0,.01),elbow,.096,coat,.067,8);
+  blob(elbow,.07,.07,.072,coat);
+  rod(elbow,fist,.06,skin,.041,8);
+  rod(elbow,add(elbow,add(fist,elbow,-1),.29),.071,linen,.064,8);
+  blob(fist,.063,.058,.069,skin);
+  if(sign>0){
+   const axis=unit([.36,.21+thrust,.93-.78*thrust]),end=add(fist,axis,.78);
+   rod(add(fist,axis,-.69),end,.021,wood);
+   rod(end,add(end,axis,.17),.048,metal,.001);
+   rod(end,add(end,axis,-.068),.029,rope);
+  }
+ }
+}
 function wardrobe(){
- page('船员与衣橱','<p>换装立即生效。</p>');
+ page('船员与衣橱','<canvas id="sailor" width="280" height="320" style="position:static;width:auto;height:min(48dvh,239px);margin:auto;display:block"></canvas>');
+ $('panel').classList.add('outfit');
+ const pic=$('sailor'),begin=performance.now();
+ let last=-100;
+ function pose(now){
+  if(!pic.isConnected||$('port').hidden)return;
+  if(now-last>=(mobile?62:40)){last=now;modelIcon('船员',pic,(now-begin)*.001)}
+  requestAnimationFrame(pose);
+ }
+ pose(begin);
  ['见习水手','远洋船长','海岛向导'].forEach((name,i)=>choice(name,()=>{L.look=i;wardrobe()},i===L.look));
  ['海军蓝','珊瑚红','松石绿','葡萄紫'].forEach((name,i)=>choice(name,()=>{L.coat=i;wardrobe()},i===L.coat));
  choice('返回日志',hub);
@@ -1545,7 +1619,7 @@ function stock(){
  $('stock').textContent='木 '+bag[0]+' · 塑 '+bag[1]+' · 叶 '+bag[2]+' · 鱼 '+bag[3]+' ｜ 矿 '+L.ore+' · 珊瑚 '+L.coral+' · 金 '+L.gold;
 }
 function page(title,info=''){
- $('panel').classList.remove('pack','inventory','bench','storage','badges','archives','guide');$('tabs').hidden=true;
+ $('panel').classList.remove('pack','inventory','bench','storage','badges','archives','guide','outfit');$('tabs').hidden=true;
  resetInput();paused=true;keys.clear();$('port').hidden=false;
  $('heading').textContent=title;$('content').innerHTML=info;$('choices').replaceChildren();
  $('note').textContent=saveOK?'':'浏览器禁止本地存档';stock();
@@ -2542,7 +2616,13 @@ function castShadows(){
   const x=shore.x+n.x-player.x,y=shore.y+n.y-player.y;
   if(x*x+y*y<81)cast(x,y,n.kind===0?2.25:.48,n.kind===0?.72:.46);
  }
- cast(0,0,.9,.32);cast(dx*len*.9,dy*len*.9,.16,.22);
+ const stride=walking?.145*sin(time*11):0;
+ for(const side of [-1,1]){
+  const x=side*(.094*cos(yaw)+stride*sin(yaw)),y=side*(.094*sin(yaw)-stride*cos(yaw));
+  cast(x,y,.41,.105);
+ }
+ cast(dx*len*.36,dy*len*.36,.5,.32);cast(dx*len*.9,dy*len*.9,.16,.22);
+ if(holdingWeapon())cast(dx*len*.65+.2*cos(yaw),dy*len*.65+.2*sin(yaw),.54,.05);
  shade.upload();
 }
 const shared=`
@@ -3242,7 +3322,8 @@ function hands(){
  const factor=Math.min(1,w/h*.84),x=.287*factor;
  const hit=Math.max(0,sin(PI*Math.min(1,Math.max(0,(swing-time)/.27))));
  const bob=.009*sin(4*time)+(walking?.015*sin(time*11):0);
- const palm=hand(x-hit*.13,-.194+bob+hit*.11,.49+hit*.24);
+ const stride=walking?sin(time*11):0;
+ const palm=hand(x-hit*.13+.018*stride,-.194+bob+hit*.11,.49+hit*.24+.03*stride);
  const grip=(u,v,z)=>add(add(add(palm,right,u),up,v),forward,z);
  const skin=parseInt(skins[L.look].slice(1),16),coat=parseInt(coats[L.coat].slice(1),16);
  const wrist=grip(.019,-.042,-.027);
@@ -3259,8 +3340,12 @@ function hands(){
  }
  rod(grip(.041,.029,-.006),grip(.006,.055,.013),.023,skin,.018,9);
  rod(grip(.006,.055,.013),grip(-.031,.038,.01),.018,skin,.013,9);
- if(time<swing&&holdingWeapon()){
-  const tip=hand(-.04,.03,1.36+hit*.22),dir=unit(add(tip,palm,-1));
+ if(holdingWeapon()&&(time<swing||L.weapon!=='弓箭')){
+  const rest=grip(-.15,.35,.42),target=hand(-.04,.03,1.36+hit*.22);
+  const tip=add(rest,add(target,rest,-1),hit),dir=unit(add(tip,palm,-1));
+  rod(add(palm,dir,-.32),palm,.018,wood);
+  rod(add(palm,dir,-.13),add(palm,dir,-.065),.022,0x603921);
+
   if(L.weapon==='弓箭'){
    const bow=t=>grip(.27*sin(t),.49*sin(t),.2*cos(t));
    for(let j=-6;j<6;j++)rod(bow(j*.23),bow((j+1)*.23),.016,wood);
