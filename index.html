@@ -2674,7 +2674,8 @@ void main(){
  if(grain==1.){
   vec3 fibre=texture2D(fieldTex,uv*vec2(.34,2.8)).rgb-.5;
   a*=1.+.18*fibre.r+.12*tex.b-.10*rain;
-  rough=.64-.26*rain;
+  float wet=1.-smoothstep(-.135,-.025,world.z+.025*tex.b);
+  a*=1.-.26*wet;rough=.64-.26*rain-.24*wet;
  }else if(grain==2.){
   a*=1.+.14*tex.r+.12*tex.g+.16*tex.b;
  }else if(metalness>.5){
@@ -2778,11 +2779,32 @@ function loop3(point,r,color,count=12){
  let a=point(0);
  for(let i=1;i<=count;i++){const b=point(i*PI*2/count);rod(a,b,r,color,r,5);a=b}
 }
+// Chamfered timber with a recessed edge and end grain.
+function board(p,w,l,h,col){
+ const [x,y,z]=p,a=w/2,b=l/2,c=h/2,d=Math.min(.014,b*.21,c*.48);
+ const ring=(inset,height)=>[[-1,-1],[1,-1],[1,1],[-1,1]].map(([i,j])=>[x+i*(a-inset),y+j*(b-inset),z+height]);
+ const top=ring(d,c),mid=ring(0,c-d),base=ring(0,-c);
+ quad(...top,col);quad(...base,0x583421);
+ for(let i=0;i<4;i++){
+  const j=(i+1)%4;
+  quad(mid[i],mid[j],top[j],top[i],i%2?0xc69967:col);
+  quad(base[i],base[j],mid[j],mid[i],i%2?timber+0x91603c:col);
+ }
+}
+function piling(P,x,y,h,r){
+ const n=mobile?6:9;
+ rod(P(x,y,-.024),P(x+.005,y,h),r,timber+0x94552d,r*.86,n);
+ rod(P(x+.005,y,h),P(x+.005,y,h+.008),r*.82,0xce9663,r*.72,n);
+ for(const f of [.23,.8])for(let i=0;i<2;i++){
+  const z=h*f+i*.017;
+  rod(P(x,y,z),P(x,y,z+.016),r*1.08,i?rope:0x875731,r*1.06,n);
+ }
+}
 function chest(P){
  for(let i=0;i<4;i++)box3(P(0,0,.055+i*.09),.74,.48,.088,timber+(i%2?0xa75b29:0xb96a31));
  for(let i=-3;i<=3;i++){
   const h=.38+.13*cos(i*.45);
-  box3(P(0,.071*i,h),.76,.075,.065,timber+0x934520);
+  board(P(0,.071*i,h),.76,.075,.065,timber+0x934520);
   for(const x of [-.26,.26])box3(P(x,.071*i,h+.02),.065,.076,.069,brass);
  }
  for(const side of [-1,1]){
@@ -2794,14 +2816,25 @@ function chest(P){
   box3(P(0,.281*side,.32),.038,.013,.064,dark);
  }
 }
+const deviceKeys=new WeakMap();
+function deviceKey(t){
+ if(!deviceKeys.has(t))deviceKeys.set(t,{});
+ return deviceKeys.get(t);
+}
 function device(t){
  const i=t.house==='烤架'?1:0;
  const P=(x,y,z)=>[t.x+x,t.y+y,z];
  {   for(const x of [-.25,.25])for(const y of [-.2,.2])rod(P(x,y,0),P(x*.8,y*.8,.33),.026,dark);
    if(!i){
-    box3(P(0,0,.32),.61,.47,.065,timber+wood);
+    board(P(0,0,.32),.61,.47,.065,timber+wood);
     rod(P(-.1,0,.36),P(-.1,0,.71),.157,0x236e87,.157,12);
     for(let j=0;j<3;j++)rod(P(-.1,0,.37+j*.16),P(-.1,0,.4+j*.16),.165,metal,.165,12);
+    // Pressure gauge, brass tap and level window
+    rod(P(-.1,.135,.57),P(-.1,.19,.57),.065,brass,.065,10);
+    rod(P(-.1,.19,.57),P(-.1,.198,.57),.052,0xffefd1,.052,10);
+    rod(P(-.1,.2,.57),P(-.072,.2,.59),.006,0xb53724);
+    rod(P(.15,0,.76),P(.15,0,.85),.013,dark);
+    rod(P(.105,0,.85),P(.195,0,.85),.014,0xb14632);
     rod(P(-.1,0,.73),P(-.1,0,.79),.15,dark,.04,12);
     rod(P(-.1,0,.79),P(.2,0,.79),.022,brass);
     rod(P(.2,0,.79),P(.2,0,.61),.023,brass);
@@ -2810,6 +2843,14 @@ function device(t){
    }else{
     rod(P(0,0,.19),P(0,0,.39),.17,dark,.34,16);
     rod(P(0,0,.39),P(0,0,.4),.31,0x432520,.31,16);
+    for(let j=0;j<11;j++){
+     const a=j*2.4,d=.07+.015*j;
+     blob(P(d*cos(a),d*sin(a),.406),.063,.048,.021,t.job?0xeb6022:0x322835,a,4);
+    }
+    for(const sign of [-1,1]){
+     for(const y of [-.095,.095])rod(P(.29*sign,y,.36),P(.408*sign,y,.36),.013,metal);
+     rod(P(.407*sign,-.11,.36),P(.407*sign,.11,.36),.028,wood);
+    }
     for(let j=-5;j<=5;j++){
      const l=Math.sqrt(.1-(j*.055)**2);rod(P(j*.055,-l,.42),P(j*.055,l,.42),.011,metal);
     }
@@ -2827,19 +2868,28 @@ function device(t){
 
 function deck(t,only=false){
  const P=(x,y,z)=>[t.x+x,t.y+y,z];
- const close=dist(t,player)<4;
+ const close=t.preview||dist(t,player)<(mobile?3:4);
  if(!only){
  box3(P(0,0,-.12),.99,.99,.14,0x50301c);
  for(let i=0;i<5;i++){
   const y=i*.198-.396;
   const col=[0xd69858,0xc28342,0xd99b57,0xb5753f,0xd59f66][Math.abs(i+t.x*3+t.y*7)%5];
-  box3(P(0,y,-.039),.985,.19,.078,timber+col);
+  const wear=sin(i*12.9+t.x*17.4+t.y*6.2);
+  const z=-.04+.002*wear;
+  (close?board:box3)(P(wear*.004,y,z),.98-.008*wear,.194,.078,timber+col);
   if(!close)continue;
   for(const x of [-.414,.414]){
    rod(P(x,y,0),P(x,y,.006),.014,0x473a34,.011);
    box3(P(x,y,.006),.014,.003,.002,metal,.6);
   }
-  box3(P(0,y-.09,.001),.978,.006,.002,0xe8b379);
+  for(const side of [-1,1]){
+   const end=.47*side;
+   tri(P(end,y+.03,z+.0395),P(end,y+.038,z+.0395),P(end-side*(.042+.03*wear),y+.022,z+.0395),0x744527);
+  }
+ }
+ for(const sign of [-1,1]){
+  if(!tile({x:t.x+sign,y:t.y}))rod(P(.458*sign,-.494,-.11),P(.458*sign,.494,-.11),.071,timber+0x634329,.066,7);
+  if(!tile({x:t.x,y:t.y+sign}))rod(P(-.494,.46*sign,-.113),P(.494,.46*sign,-.113),.07,timber+0x644532,.067,7);
  }
  if(close)for(const x of [-.35,.35]){
   rod(P(x,-.5,.004),P(x,.5,.004),.014,0x956333);
@@ -2853,7 +2903,7 @@ function deck(t,only=false){
  switch(t.house){
   case '小屋':{
    for(const x of [-.43,.43])for(const y of [-.43,.43])
-    box3(P(x,y,.63),.09,.09,1.26,timber+0x77431f);
+    piling(P,x,y,1.27,.067);
    for(let i=0;i<9;i++){
     const z=.07+i*.136,col=timber+(i%2?0xb97840:0xc98c4f);
     for(const x of [-.43,.43]){
@@ -2882,14 +2932,15 @@ function deck(t,only=false){
 
   case '围栏':
    for(const x of [-.4,0,.4]){
-    box3(P(x,0,.32),.092,.11,.64,timber+wood);
-    box3(P(x,0,.64),.11,.13,.045,0x6c4329);
-    for(const z of [.16,.53])box3(P(x,0,z),.106,.123,.044,brass);
+    piling(P,x,0,.64+.018*cos(x*8),.061);
    }
-   for(const z of [.19,.5])box3(P(0,.067,z),.96,.068,.076,timber+0xce9152);
+   for(const z of [.16,.51])for(const i of [-1,0]){
+    const pt=f=>P(.4*(i+f),.043,z-.036*sin(f*PI));
+    for(let j=0;j<5;j++)rod(pt(j/5),pt((j+1)/5),.021,j%2?rope:0xbb884e,.021,5);
+   }
    break;
   case '楼梯':
-   for(let i=0;i<7;i++)box3(P(0,.42-i*.14,.08+i*.17),.68,.16,.09,timber+wood);
+   for(let i=0;i<7;i++)board(P(0,.42-i*.14,.08+i*.17),.68,.16,.09,timber+wood);
    for(const x of [-.34,.34]){
     rod(P(x,.49,0),P(x,-.49,1.16),.05,wood);
     for(let i=0;i<3;i++)rod(P(x,.42-i*.42,.05+i*.51),P(x,.42-i*.42,.56+i*.51),.025,wood);
@@ -2915,12 +2966,14 @@ function deck(t,only=false){
    }break;
   case '储物箱':chest(P);break;
   case '工作台':
-   for(const x of [-.32,.32])for(const y of [-.2,.2])box3(P(x,y,.25),.085,.085,.5,wood);
+   for(const x of [-.32,.32])for(const y of [-.2,.2])rod(P(x,y,0),P(x,y,.5),.048,wood,.055,7);
    box3(P(0,0,.14),.69,.46,.045,timber+wood);
-   for(let j=-1;j<=1;j++)box3(P(0,j*.2,.53),.91,.196,.09,timber+0xa96a37);
+   for(let j=-1;j<=1;j++)board(P(0,j*.2,.53),.91,.196,.09,timber+0xa96a37);
    rod(P(-.2,0,.606),P(.15,.1,.606),.026,wood);box3(P(.15,.1,.62),.08,.25,.09,metal);
    for(let i=0;i<3;i++)box3(P(-.2,-.14,.61+i*.061),.31,.125,.059,0xdca362);
-   box3(P(.3,-.18,.65),.16,.15,.15,dark);break;
+   rod(P(.31,-.17,.58),P(.31,-.17,.69),.072,metal,.085,9);
+   for(let i=-1;i<=1;i++)rod(P(.31,-.17,.66),P(.31+i*.06,-.18,.82+.042*cos(i*3)),.013,i?wood:brass);
+   break;
   case '菜圃':
    box3(P(0,0,.09),.84,.75,.18,0x503627);
    for(const v of [-1,1]){
@@ -2931,8 +2984,8 @@ function deck(t,only=false){
  }
  if(t.house==='楼梯')rise(beginPart,0,Math.atan2(t.sx,-t.sy),t);
  if(t.upper){
-  if(!only)for(const x of [-.4,.4])for(const y of [-.4,.4])box3(P(x,y,.58),.08,.09,1.16,wood);
-  for(let i=-2;i<=2;i++)box3(P(0,i*.194,1.18),.98,.19,.08,timber+wood);
+  if(!only)for(const x of [-.4,.4])for(const y of [-.4,.4])rod(P(x,y,0),P(x,y,1.16),.057,wood,.048,7);
+  for(let i=-2;i<=2;i++)(close?board:box3)(P(0,i*.194,1.18),.98,.19,.08,timber+wood);
  }
  if(t.crop){
   const z=.22;
@@ -3291,10 +3344,11 @@ function draw(){
  gl.enableVertexAttribArray(0);gl.disableVertexAttribArray(1);
  gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);gl.drawArrays(gl.TRIANGLES,0,3);
  gl.enable(gl.DEPTH_TEST);bind(mesh);
+ const occupied=new Set(tiles.map(t=>t.x+','+t.y));
  for(const wing of L.wings)cached(wing,"wing",()=>deck(wing,true));
  for(const t of tiles){
   if(dist(t,player)>42)continue;
-  const key=[t.house,t.sx,t.sy,t.upper,t.crop,time>=t.ripe,dist(t,player)<4].join('/');
+  const key=[t.house,t.sx,t.sy,t.upper,t.crop,time>=t.ripe,dist(t,player)<(mobile?3:4),t.x,t.y,around(t).map(p=>+occupied.has(p.x+','+p.y)).join('')].join('/');
   cached(t,key,()=>deck(t));
   if(t.armored||t.damaged)edging(t);
  }
@@ -3304,7 +3358,10 @@ function draw(){
    cached(t,'net'+around(t).map(p=>+!!tile(p)).join(''),()=>deck(t,true));
    if(t.armored||t.damaged)edging(t);
    t.store.forEach((n,kind)=>{if(n)loot({x:t.x,y:t.y,angle:.12,kind},[t.x,t.y+(kind-1)*.22,.15])});
-  }else if(['烤架','净水器'].includes(t.house))device(t);
+  }else if(['烤架','净水器'].includes(t.house)){
+   if(t.job)device(t);
+   else cached(deviceKey(t),t.house+':'+t.x+':'+t.y,()=>device(t));
+  }
   else if(t.high)cached(t,t.house+'/'+t.crop+'/'+(time>=t.ripe),()=>deck(t,true));
   if(t.high)rise(start,upperZ,0,t);
  }
