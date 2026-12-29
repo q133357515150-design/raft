@@ -288,6 +288,15 @@ main:has(#veil:not([hidden]))>:not(#veil,#port){visibility:hidden}
 @media(max-height:465px){#panel.outfit button{min-height:31px;font-size:12px;padding:5px}}
 #bedTurn{position:fixed;left:50%;transform:translateX(-50%);top:17%;background:#ffe2a1;min-height:34px;padding:6px 12px}
 #sleepFade{position:fixed;inset:0;background:#061722;z-index:20;display:grid;place-items:center;color:#ffecc3;letter-spacing:.15em;touch-action:none}
+#apkOffer{width:min(304px,90vw);padding:20px 22px 23px;background:#fff6db;color:#11374b;border:2px solid #143d51;border-radius:20px;box-shadow:0 6px #10364c66;font:inherit}
+#apkOffer[open]{display:grid;gap:12px}
+#apkOffer::backdrop{background:#052f49b8;backdrop-filter:blur(6px)}
+#apkOffer a,#apkOffer button{display:flex;align-items:center;justify-content:center;min-height:46px;margin:0;width:100%;font:bold 16px system-ui,sans-serif;touch-action:manipulation}
+#apkOffer a{color:#11374b;text-decoration:none;border:2px solid #143d51;background:#ffca65;border-radius:15px;box-shadow:0 4px #10364c66}
+#apkOffer a:active{transform:translateY(2px)}
+#apkOffer :focus-visible{outline:2px solid #137994;outline-offset:2px}
+#apkOffer:not([open]){display:none}
+#apkOffer.fallback{position:fixed;inset:0;z-index:100;margin:auto;height:fit-content;box-shadow:0 0 0 100vmax #052f49bf}
 </style>
 <canvas id="sea"></canvas>
 <main><div id="hurt" hidden></div><div id="danger" hidden></div><div id="hot"></div><div id="nav" hidden></div><button id="use" hidden></button><div id="reel" hidden>按住收线<div id="lineFill"></div></div><div id="aim"></div><div id="joy"><div></div></div><button id="cast">抛钩</button>
@@ -299,6 +308,31 @@ main:has(#veil:not([hidden]))>:not(#veil,#port){visibility:hidden}
 <div id="port" hidden><div id="panel"><header><b id="heading"></b><div id="tabs" hidden></div><button id="close">关闭</button></header><div id="stock"></div><div id="content"></div><div id="note"></div><div id="choices"></div></div></div>
 </main><div id="sleepFade" hidden>一觉到天亮</div>
 <div id="turn" hidden><article><h2>请横屏游玩</h2><p id="turnHint">点下方按钮尝试自动横屏，也可以直接把手机横过来。等待期间游戏暂停。</p><button id="enterWide">进入横屏</button></article></div>
+<dialog id="apkOffer" aria-label="木筏求生">
+ <a href="./Raft-1.0.apk" download="Raft-1.0.apk">下载游戏</a>
+ <button type="button">关闭</button>
+</dialog>
+<script>
+(()=>{
+ const offer=document.getElementById('apkOffer');
+ if(location.hostname==='appassets.androidplatform.net')return;
+ try{
+  const internal=sessionStorage.getItem('raft-internal-reload');
+  sessionStorage.removeItem('raft-internal-reload');
+  if(internal==='1')return;
+ }catch{}
+ if(offer.showModal)offer.showModal();
+ else{offer.classList.add('fallback');offer.setAttribute('open','')}
+ const dismiss=()=>offer.close?offer.close():offer.removeAttribute('open');
+ offer.querySelector('button').onclick=dismiss;
+ offer.querySelector('a').onclick=()=>setTimeout(dismiss,0);
+ offer.onkeydown=e=>e.stopPropagation();
+})();
+function reloadGame(){
+ try{sessionStorage.setItem('raft-internal-reload','1')}catch{}
+ location.reload();
+}
+</script>
 <script>
 'use strict';
 let opening=true,hasWorld=false;
@@ -333,7 +367,7 @@ function newGame(){
  try{
   localStorage.removeItem(saveKey);
   sessionStorage.setItem('raft-farm-start','yes');
-  loadingSlot=true;location.reload();
+  loadingSlot=true;reloadGame();
  }catch{$('summary').textContent='无法重置，请检查浏览器存储权限'}
 }
 $('newGame').onclick=newGame;
@@ -1557,7 +1591,7 @@ function confirmSlot(i,s,remove,writing){
    if(latest.bad)return info('无法读取此存档');
    // 先原子替换自动进度，再禁止旧页面的 blur/pagehide 回写。
    localStorage.setItem(saveKey,JSON.stringify({...latest.world,fromManual:true}));
-   loadingSlot=true;location.reload();
+   loadingSlot=true;reloadGame();
   }catch{info('操作失败，请检查浏览器存储空间。')}
  },true);
 }
