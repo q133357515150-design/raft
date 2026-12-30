@@ -313,7 +313,7 @@ main:has(#veil:not([hidden]))>:not(#veil,#port){visibility:hidden}
 #apkOffer :focus-visible{outline:2px solid #137994;outline-offset:2px}
 #apkOffer:not([open]){display:none}
 #apkOffer.fallback{position:fixed;inset:0;z-index:100;margin:auto;height:fit-content;box-shadow:0 0 0 100vmax #052f49bf}
-#voyage #layoutSettings{grid-column:1/-1}
+#voyage #editLayout{grid-column:1/-1}
 #aim{left:calc(50% - 4.5px);top:calc(50% - 4.5px)}
 [data-layout]{transform:translate(var(--dx),var(--dy)) scale(var(--zoom))!important;transform-origin:center;opacity:var(--alpha)}
 body.editHUD{background:#092836}
@@ -353,7 +353,7 @@ body.editHUD{background:#092836}
 <section><div class="chip" id="day"></div><button id="menu">菜单</button><button id="openPack">背包</button><button id="full">全屏</button><button id="pause" aria-label="暂停">❚❚</button></section></header>
 <div id="hud"></div>
 <button id="attack" hidden>攻击</button><button id="bedTurn" hidden>旋转床</button><button id="cancelBuild" hidden>取消</button><footer><div id="stormWarning" hidden></div><div id="tip"></div></footer>
-<div id="veil" hidden><article><h2 id="title"></h2><p id="summary"></p><div id="voyage"><button id="resume">继续游戏</button><button id="newGame">新游戏</button><button id="saveGame">保存存档</button><button id="loadGame">读取存档</button><button id="layoutSettings">设置</button></div></article></div>
+<div id="veil" hidden><article><h2 id="title"></h2><p id="summary"></p><div id="voyage"><button id="resume">继续游戏</button><button id="newGame">新游戏</button><button id="saveGame">保存存档</button><button id="loadGame">读取存档</button><button id="editLayout" hidden>页面布局</button></div></article></div>
 <div id="port" hidden><div id="panel"><header><b id="heading"></b><div id="tabs" hidden></div><button id="close">关闭</button></header><div id="stock"></div><div id="content"></div><div id="note"></div><div id="choices"></div></div></div>
 </main><div id="sleepFade" hidden>一觉到天亮</div>
 <div id="turn" hidden><article><h2>请横屏游玩</h2><p id="turnHint">游戏适合横屏游玩，竖屏时自动暂停。</p><button id="enterWide">进入横屏</button></article></div>
@@ -372,7 +372,7 @@ body.editHUD{background:#092836}
  <div id="layoutError" role="alert" hidden></div>
 </div>
 <dialog id="apkOffer" aria-label="木筏求生">
- <a href="./木筏求生.apk?v=7" download="木筏求生.apk">下载游戏</a>
+ <a href="./木筏求生.apk?v=8" download="木筏求生.apk">下载游戏</a>
  <button type="button">关闭</button>
 </dialog>
 <script>
@@ -413,6 +413,7 @@ function pause(stop=true){
  if(!$('port').hidden||(!stop&&opening))return;
  $('resume').disabled=opening&&!hasWorld;
  $('saveGame').hidden=opening||ended;
+ $('editLayout').hidden=opening||ended;
  resetInput();paused=stop;keys.clear();$('veil').hidden=!stop;
  $('title').textContent='航行暂停';$('summary').textContent='打捞 '+total+' 件 · 击退 '+hits+' 次 · '+score()+' 分';
  if(opening){
@@ -2139,7 +2140,6 @@ function info(msg){$('note').textContent=msg}
 
 function hub(){
  page('航海日志','<p>第 '+day()+' 天 · '+score()+' 分 · 打捞 '+total+' 件</p>');
- choice('设置',layoutSettings);
  choice('农作物图鉴',()=>cropBook(false),true);
  choice('打开背包',inventory,true);
  choice('船员换装',wardrobe);
@@ -2490,10 +2490,6 @@ function selectHUD(id){
  $('sizeOut').textContent=$('layoutScale').value+'%';
  $('alphaOut').textContent=$('layoutOpacity').value+'%';
 }
-function layoutSettings(){
- page('设置','<p>可拖动控件，调整大小和透明度。准星固定在屏幕中央。</p>');
- choice('页面布局',startHUD,true);
-}
 function startHUD(){
  if(draft)return;
  paused=true;keys.clear();resetInput();dragHUD=null;
@@ -2525,7 +2521,7 @@ function finishHUD(commit){
   el.classList.remove('layoutPick');el.hidden=old.hidden;
   if(old.text!==undefined)el.textContent=old.text;
  }
- refreshHUD();leave();
+ refreshHUD();$('editLayout').focus({preventScroll:true});
 }
 for(const id of hudIds){
  $('layoutItem').add(new Option(hudNames[id],id));
@@ -2562,7 +2558,7 @@ $('layoutScale').oninput=$('layoutOpacity').oninput=()=>{
 $('layoutReset').onclick=()=>{draft={};refreshHUD();selectHUD(selectedHUD)};
 $('layoutCancel').onclick=()=>finishHUD(false);
 $('layoutSave').onclick=()=>finishHUD(true);
-$('layoutSettings').onclick=layoutSettings;
+$('editLayout').onclick=startHUD;
 const hudResize=new ResizeObserver(entries=>{
  for(const {target} of entries){
   if((draft||layout)[target.id])placeHUD(target.id);
