@@ -282,6 +282,7 @@ main:has(#veil:not([hidden]))>:not(#veil,#port){visibility:hidden}
 .guide section.gilded{background:#ffdf8b}
 .guide canvas{position:static;display:block;width:49px;height:45px;margin:auto}
 .guide .locked canvas{filter:brightness(0);opacity:.35}
+#stormWarning{position:absolute;bottom:calc(100% + 6px);padding:6px 13px;background:#70291ef2;color:#fff2c9;border:1px solid #ffca65;border-radius:18px;font:bold clamp(12px,3.6dvh,16px) system-ui;pointer-events:none;font-variant-numeric:tabular-nums;white-space:nowrap}
 #tip.rareLoot{background:#693c12;color:#ffe487;outline:2px solid #ffca65}
 @media(max-height:380px){#veil article{padding:10px 20px}#voyage button{min-height:34px}}
 #panel.outfit{width:min(570px,96vw)}
@@ -306,13 +307,13 @@ main:has(#veil:not([hidden]))>:not(#veil,#port){visibility:hidden}
 <header>
 <section><div class="chip" id="day"></div><button id="menu">菜单</button><button id="openPack">背包</button><button id="full">全屏</button><button id="pause" aria-label="暂停">❚❚</button></section></header>
 <div id="hud"></div>
-<button id="attack" hidden>攻击</button><button id="bedTurn" hidden>旋转床</button><button id="cancelBuild" hidden>取消</button><footer><div id="tip"></div></footer>
+<button id="attack" hidden>攻击</button><button id="bedTurn" hidden>旋转床</button><button id="cancelBuild" hidden>取消</button><footer><div id="stormWarning" hidden></div><div id="tip"></div></footer>
 <div id="veil" hidden><article><h2 id="title"></h2><p id="summary"></p><div id="voyage"><button id="resume">继续游戏</button><button id="newGame">新游戏</button><button id="saveGame">保存存档</button><button id="loadGame">读取存档</button></div></article></div>
 <div id="port" hidden><div id="panel"><header><b id="heading"></b><div id="tabs" hidden></div><button id="close">关闭</button></header><div id="stock"></div><div id="content"></div><div id="note"></div><div id="choices"></div></div></div>
 </main><div id="sleepFade" hidden>一觉到天亮</div>
 <div id="turn" hidden><article><h2>请横屏游玩</h2><p id="turnHint">点下方按钮尝试自动横屏，也可以直接把手机横过来。等待期间游戏暂停。</p><button id="enterWide">进入横屏</button></article></div>
 <dialog id="apkOffer" aria-label="木筏求生">
- <a href="./Raft-1.1.apk" download="Raft-1.1.apk">下载游戏</a>
+ <a href="./木筏求生.apk?v=3" download="木筏求生.apk">下载游戏</a>
  <button type="button">关闭</button>
 </dialog>
 <script>
@@ -1793,12 +1794,23 @@ function restore(){
   refresh();hasWorld=true;
  }catch{saveOK=false}
 }
+const merchantNotice='商船已抵达，可进行交易';
+function updateStormWarning(){
+ const seconds=Math.ceil(L.stormAt-time);
+ const banner=$('stormWarning');
+ if(seconds>0&&seconds<=10&&!storm()){
+  const message='暴风雨即将来临 · '+seconds+' 秒';
+  if(banner.textContent!==message)banner.textContent=message;
+  if(banner.hidden)banner.hidden=false;
+ }else if(!banner.hidden)banner.hidden=true;
+}
 function tickWorld(dt){
 
  if(time>=L.stormAt){
   L.stormEnd=time+11;L.stormAt=time+60+random()*38;L.bolt=time+1;
   notify('暴风雨 · 建小屋可挡浪',3);
  }
+ updateStormWarning();
  if(storm()&&time>=L.bolt){
   L.bolt=time+3.5;flash=time+.17;tone(68,.65,.09,'triangle');
   if(!ashore()&&!has('小屋')){stats[0]=Math.max(0,stats[0]-4);notify('大浪来袭 · 生命 −4')}
@@ -1807,7 +1819,7 @@ function tickWorld(dt){
  if(time>=L.offer){
   L.offer=time+35;
   L.shop=time+14;if(!L.bottle&&arrange({漂流瓶:1}))transact({漂流瓶:1});
-  if(time>2&&!driving&&!ashore())notify('发现商船与漂流瓶 · 打开菜单',3);
+  if(time>2&&!driving&&!ashore())notify(merchantNotice,3);
  }
  
 }
@@ -2806,7 +2818,7 @@ function update(dt){
  else if(building)return;
  else if(time>until&&stats[2]<25) $('tip').textContent='快用净水器制水并饮用！';
  else if(time>until&&stats[1]<25)$('tip').textContent='快捕鱼并使用烤架！';
- else if(time>until)$('tip').textContent=storm()?'风暴中 · 小屋可挡浪':time<L.shop?'点航海 · 商船限时交易中':'拿出钩子 · 准星瞄准后点抛钩';
+ else if(time>until)$('tip').textContent=storm()?'风暴中 · 小屋可挡浪':time<L.shop?merchantNotice:'拿出钩子 · 准星瞄准后点抛钩';
 }
 function shape(fill,line){
  if(fill){c.fillStyle=fill;c.fill()}
