@@ -313,6 +313,39 @@ main:has(#veil:not([hidden]))>:not(#veil,#port){visibility:hidden}
 #apkOffer :focus-visible{outline:2px solid #137994;outline-offset:2px}
 #apkOffer:not([open]){display:none}
 #apkOffer.fallback{position:fixed;inset:0;z-index:100;margin:auto;height:fit-content;box-shadow:0 0 0 100vmax #052f49bf}
+#voyage #layoutSettings{grid-column:1/-1}
+#aim{left:calc(50% - 4.5px);top:calc(50% - 4.5px)}
+[data-layout]{transform:translate(var(--dx),var(--dy)) scale(var(--zoom))!important;transform-origin:center;opacity:var(--alpha)}
+body.editHUD{background:#092836}
+.editHUD main,.editHUD #sea{transform-origin:top center;transform:scale(var(--previewScale))}
+.editHUD #port,.editHUD #veil,.editHUD #danger,.editHUD #hurt,.editHUD #nav,.editHUD #reel,.editHUD #stormWarning{display:none!important}
+.editHUD main:has(#veil:not([hidden]))>:not(#veil,#port){visibility:visible}
+.editHUD #cancelBuild:not([data-layout]){right:calc(var(--safeX) + 2vw + 78px)}
+.editHUD #tip{max-width:45vw;text-align:center}
+.editHUD .layoutPick{z-index:3}
+#layoutEditor{position:fixed;inset:0;z-index:6;color:#fff6db;font:600 13px system-ui,sans-serif}
+#layoutStage{position:absolute;inset:0 0 auto;box-shadow:inset 0 0 0 1px #ffffff45}
+#layoutStage div{position:absolute;cursor:grab;outline:1px dashed #ffffffe0;border-radius:7px;outline-offset:2px;touch-action:none}
+#layoutStage div.active{outline:2px solid #56ffe2;box-shadow:0 0 0 4px #0b354899;z-index:1}
+#layoutStage div:active{cursor:grabbing}
+#layoutBar{position:absolute;bottom:0;left:0;right:0;display:flex;align-items:center;justify-content:center;gap:12px;background:#10374b;padding:10px var(--safeX) var(--safeB);border-top:1px solid #54808e}
+#layoutBar label,#layoutBar .tools{display:flex;gap:7px;align-items:center;white-space:nowrap}
+#layoutBar label{flex:1;max-width:232px;min-width:0}
+#layoutBar input{min-width:45px;width:100%;height:30px;accent-color:#61ecd1;cursor:pointer}
+#layoutBar output{min-width:39px;text-align:right;font-variant-numeric:tabular-nums;color:#8cf7e4}
+#layoutBar button,#layoutBar select{font:inherit;border:1px solid #7995a0;color:#fff6db;background:#214f63;border-radius:10px;min-height:36px;padding:5px 12px;box-shadow:none}
+#layoutBar #layoutSave{background:#ffcb66;color:#15364a;border-color:#ffda85}
+#layoutBar button:hover,#layoutBar select:hover{filter:brightness(1.15)}
+#layoutBar select{max-width:132px}
+#layoutBar option{background:#12374b}
+#layoutError{position:absolute;top:6px;left:50%;transform:translateX(-50%);padding:6px 14px;background:#792f20;border-radius:12px}
+@media(max-width:880px){
+ #layoutBar{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:3px 18px;padding-top:4px;font-size:12px}
+ #layoutBar label{max-width:none;gap:5px}
+ #layoutBar .tools{grid-column:1/-1;grid-row:2;justify-content:center}
+ #layoutBar button,#layoutBar select{min-height:32px;padding:4px 10px}
+}
+@media(max-width:440px){#layoutBar{font-size:11px;column-gap:8px}#layoutBar button,#layoutBar select{padding:3px 6px}#layoutBar .tools{gap:4px}}
 </style>
 <canvas id="sea"></canvas>
 <main><div id="hurt" hidden></div><div id="danger" hidden></div><div id="hot"></div><div id="nav" hidden></div><button id="use" hidden></button><div id="reel" hidden>收线中<div id="lineFill"></div></div><div id="aim"></div><div id="joy"><div></div></div><button id="cast">抛钩</button>
@@ -320,10 +353,24 @@ main:has(#veil:not([hidden]))>:not(#veil,#port){visibility:hidden}
 <section><div class="chip" id="day"></div><button id="menu">菜单</button><button id="openPack">背包</button><button id="full">全屏</button><button id="pause" aria-label="暂停">❚❚</button></section></header>
 <div id="hud"></div>
 <button id="attack" hidden>攻击</button><button id="bedTurn" hidden>旋转床</button><button id="cancelBuild" hidden>取消</button><footer><div id="stormWarning" hidden></div><div id="tip"></div></footer>
-<div id="veil" hidden><article><h2 id="title"></h2><p id="summary"></p><div id="voyage"><button id="resume">继续游戏</button><button id="newGame">新游戏</button><button id="saveGame">保存存档</button><button id="loadGame">读取存档</button></div></article></div>
+<div id="veil" hidden><article><h2 id="title"></h2><p id="summary"></p><div id="voyage"><button id="resume">继续游戏</button><button id="newGame">新游戏</button><button id="saveGame">保存存档</button><button id="loadGame">读取存档</button><button id="layoutSettings">设置</button></div></article></div>
 <div id="port" hidden><div id="panel"><header><b id="heading"></b><div id="tabs" hidden></div><button id="close">关闭</button></header><div id="stock"></div><div id="content"></div><div id="note"></div><div id="choices"></div></div></div>
 </main><div id="sleepFade" hidden>一觉到天亮</div>
 <div id="turn" hidden><article><h2>请横屏游玩</h2><p id="turnHint">游戏适合横屏游玩，竖屏时自动暂停。</p><button id="enterWide">进入横屏</button></article></div>
+<div id="layoutEditor" hidden role="dialog" aria-label="页面布局">
+ <div id="layoutStage"></div>
+ <div id="layoutBar">
+  <label>大小<input id="layoutScale" type="range" min="50" max="200" step="5"><output id="sizeOut"></output></label>
+  <label>透明度<input id="layoutOpacity" type="range" min="10" max="100" step="5"><output id="alphaOut"></output></label>
+  <div class="tools">
+   <select id="layoutItem" aria-label="选择控件"></select>
+   <button id="layoutReset">恢复默认</button>
+   <button id="layoutCancel">取消</button>
+   <button id="layoutSave">保存布局</button>
+  </div>
+ </div>
+ <div id="layoutError" role="alert" hidden></div>
+</div>
 <dialog id="apkOffer" aria-label="木筏求生">
  <a href="./木筏求生.apk?v=7" download="木筏求生.apk">下载游戏</a>
  <button type="button">关闭</button>
@@ -403,6 +450,7 @@ onblur=()=>{if(!ended){resetInput();save();if($('port').hidden)pause()}};
 document.addEventListener('visibilitychange',()=>{if(document.hidden)onblur()});
 addEventListener('pagehide',save);
 onkeydown=e=>{
+ if(draft){if(e.key==='Escape')finishHUD(false);return}
  if(sleeping||e.target.tagName==="INPUT")return;
  if(!paused&&(building==='床'||building==='木板')&&e.key.toLowerCase()==='r'&&!e.repeat){rotateBed();return}
  const k=e.key.toLowerCase();if(!paused&&/^[1-9]$/.test(k))quick(26+Number(k));
@@ -2091,6 +2139,7 @@ function info(msg){$('note').textContent=msg}
 
 function hub(){
  page('航海日志','<p>第 '+day()+' 天 · '+score()+' 分 · 打捞 '+total+' 件</p>');
+ choice('设置',layoutSettings);
  choice('农作物图鉴',()=>cropBook(false),true);
  choice('打开背包',inventory,true);
  choice('船员换装',wardrobe);
@@ -2374,6 +2423,160 @@ $('cast').onpointercancel=()=>cancelHold(true);
 const mobile=navigator.maxTouchPoints>0||matchMedia('(pointer:coarse)').matches;
 document.body.classList.toggle('mobile',mobile);
 let rotating=false;
+// 界面偏好独立于游戏存档，只保存改过的控件。坐标以整个视口为基准。
+const layoutKey='raft-hud-layout-v1';
+const hudNames={joy:'移动摇杆',aim:'准星',attack:'攻击',cast:'抛钩',use:'互动',hot:'快捷栏',hud:'状态栏',day:'时间',menu:'菜单',openPack:'背包',full:'全屏',pause:'暂停',bedTurn:'旋转与切换',cancelBuild:'取消建造',tip:'提示'};
+const hudIds=Object.keys(hudNames).filter(id=>mobile||id!=='full');
+const hudMain=document.querySelector('main');
+let layout={},draft=null,selectedHUD='joy',previewScale=1,dragHUD=null;
+const hitAreas={},beforeHUD={};
+const limitHUD=(v,min,max)=>Math.max(min,Math.min(max,v));
+try{
+ const saved=JSON.parse(localStorage.getItem(layoutKey));
+ for(const id of hudIds){
+  const v=saved?.[id];
+  if(!v||!Number.isFinite(v.s)||!Number.isFinite(v.a))continue;
+  layout[id]={s:limitHUD(v.s,.5,id==='aim'?4:2),a:limitHUD(v.a,.1,1)};
+  if(id!=='aim'&&Number.isFinite(v.x)&&Number.isFinite(v.y))Object.assign(layout[id],{x:v.x,y:v.y});
+ }
+}catch{}
+function hudBounds(el){
+ const b=el.getBoundingClientRect(),scale=draft?previewScale:1;
+ return {x:((b.left+b.right)/2-innerWidth*(1-scale)/2)/scale,y:(b.top+b.bottom)/2/scale,width:b.width/scale,height:b.height/scale};
+}
+function placeHUD(id){
+ const el=$(id),v=(draft||layout)[id];
+ el.removeAttribute('data-layout');
+ if(!v||!el.offsetWidth)return;
+ // 保持原始排版占位，避免移动一个按钮挤动其他按钮。
+ const b=hudBounds(el),W=innerWidth,H=innerHeight;
+ el.setAttribute('data-layout','');
+ el.style.setProperty('--zoom',1);el.style.setProperty('--dx','0px');el.style.setProperty('--dy','0px');
+ const base=hudBounds(el);
+ const s=Math.min(v.s,(W-12)/b.width,(H-12)/b.height);
+ const x=id==='aim'?W/2:limitHUD(v.x==null?b.x:v.x*W,b.width*s/2+5,W-b.width*s/2-5);
+ const y=id==='aim'?H/2:limitHUD(v.y==null?b.y:v.y*H,b.height*s/2+5,H-b.height*s/2-5);
+ el.style.setProperty('--zoom',s);el.style.setProperty('--alpha',v.a);
+ el.style.setProperty('--dx',(x-base.x)+'px');
+ el.style.setProperty('--dy',(y-base.y)+'px');
+}
+function locateHUD(id){
+ const b=$(id).getBoundingClientRect(),target=hitAreas[id];
+ const width=Math.max(b.width,26),height=Math.max(b.height,26);
+ Object.assign(target.style,{width:width+'px',height:height+'px',left:(b.left+(b.width-width)/2)+'px',top:(b.top+(b.height-height)/2)+'px'});
+}
+function refreshHUD(){
+ if(draft){
+  const H=innerHeight-$('layoutBar').offsetHeight;
+  previewScale=Math.max(.1,H/innerHeight);
+  document.body.style.setProperty('--previewScale',previewScale);
+  $('layoutStage').style.height=H+'px';
+ }
+ for(const id of hudIds)placeHUD(id);
+ if(draft)for(const id of hudIds)locateHUD(id);
+}
+function editValue(id){return draft[id]??={s:1,a:1}}
+function selectHUD(id){
+ selectedHUD=id;
+ for(const k of hudIds){
+  hitAreas[k].classList.toggle('active',id===k);
+  $(k).classList.toggle('layoutPick',id===k);
+ }
+ const v=draft[id]||{s:1,a:1};
+ $('layoutItem').value=id;
+ $('layoutScale').max=id==='aim'?400:200;
+ $('layoutScale').value=Math.round(v.s*100);
+ $('layoutOpacity').value=Math.round(v.a*100);
+ $('sizeOut').textContent=$('layoutScale').value+'%';
+ $('alphaOut').textContent=$('layoutOpacity').value+'%';
+}
+function layoutSettings(){
+ page('设置','<p>可拖动控件，调整大小和透明度。准星固定在屏幕中央。</p>');
+ choice('页面布局',startHUD,true);
+}
+function startHUD(){
+ if(draft)return;
+ paused=true;keys.clear();resetInput();dragHUD=null;
+ draft=JSON.parse(JSON.stringify(layout));
+ hudMain.inert=true;hudMain.setAttribute('aria-hidden','true');
+ document.body.classList.add('editHUD');
+ $('layoutEditor').hidden=false;$('layoutError').hidden=true;
+ const samples={attack:'攻击',use:'互动',bedTurn:'旋转床',cancelBuild:'取消建造',cast:'抛钩',tip:'游戏提示'};
+ for(const id of hudIds){
+  const el=$(id);
+  beforeHUD[id]={hidden:el.hidden};
+  if(id in samples){beforeHUD[id].text=el.textContent;el.textContent=samples[id]}
+  el.hidden=false;
+ }
+ refreshHUD();selectHUD('joy');
+}
+function finishHUD(commit){
+ if(!draft)return;
+ if(commit){
+  try{localStorage.setItem(layoutKey,JSON.stringify(draft))}
+  catch{$('layoutError').textContent='浏览器无法保存布局，请检查本地存储权限';$('layoutError').hidden=false;return}
+  layout=draft;
+ }
+ dragHUD=null;draft=null;
+ $('layoutEditor').hidden=true;document.body.classList.remove('editHUD');
+ hudMain.inert=false;hudMain.removeAttribute('aria-hidden');
+ for(const id of hudIds){
+  const el=$(id),old=beforeHUD[id];
+  el.classList.remove('layoutPick');el.hidden=old.hidden;
+  if(old.text!==undefined)el.textContent=old.text;
+ }
+ refreshHUD();leave();
+}
+for(const id of hudIds){
+ $('layoutItem').add(new Option(hudNames[id],id));
+ const area=document.createElement('div');
+ area.title=hudNames[id];area.dataset.control=id;hitAreas[id]=area;
+ if(id==='aim')area.style.cursor='pointer';
+ $('layoutStage').append(area);
+ area.onpointerdown=e=>{
+  if(dragHUD||e.button!==0)return;
+  e.preventDefault();selectHUD(id);
+  if(id==='aim')return;
+  const b=hudBounds($(id));
+  dragHUD={id,p:e.pointerId,x:b.x,y:b.y,sx:e.clientX,sy:e.clientY};
+  area.setPointerCapture(e.pointerId);
+ };
+ area.onpointermove=e=>{
+  const d=dragHUD;if(!d||d.p!==e.pointerId||d.id!==id)return;
+  const dx=e.clientX-d.sx,dy=e.clientY-d.sy;
+  if(!d.moved&&hypot(dx,dy)<3)return;
+  d.moved=true;
+  const v=editValue(id);
+  v.x=(d.x+dx/previewScale)/innerWidth;v.y=(d.y+dy/previewScale)/innerHeight;
+  placeHUD(id);locateHUD(id);
+  const b=hudBounds($(id));v.x=b.x/innerWidth;v.y=b.y/innerHeight;
+ };
+ area.onpointerup=area.onpointercancel=area.onlostpointercapture=e=>{if(dragHUD?.p===e.pointerId)dragHUD=null};
+}
+$('layoutItem').onchange=e=>selectHUD(e.target.value);
+$('layoutScale').oninput=$('layoutOpacity').oninput=()=>{
+ const v=editValue(selectedHUD);
+ v.s=Number($('layoutScale').value)/100;v.a=Number($('layoutOpacity').value)/100;
+ selectHUD(selectedHUD);placeHUD(selectedHUD);locateHUD(selectedHUD);
+};
+$('layoutReset').onclick=()=>{draft={};refreshHUD();selectHUD(selectedHUD)};
+$('layoutCancel').onclick=()=>finishHUD(false);
+$('layoutSave').onclick=()=>finishHUD(true);
+$('layoutSettings').onclick=layoutSettings;
+const hudResize=new ResizeObserver(entries=>{
+ for(const {target} of entries){
+  if((draft||layout)[target.id])placeHUD(target.id);
+  if(draft)locateHUD(target.id);
+ }
+});
+for(const id of hudIds)hudResize.observe($(id));
+function stickZone(x,y){
+ const v=layout.joy;
+ if(!v||v.x==null&&v.s===1)return x<w*.36&&y>h*.43;
+ const b=$('joy').getBoundingClientRect();
+ return hypot(x-b.left-b.width/2,y-b.top-b.height/2)<=Math.max(24,b.width*.68);
+}
+
 function syncScreen(){
  const portrait=mobile&&innerHeight>innerWidth;
  if(portrait!==rotating){
@@ -2383,7 +2586,7 @@ function syncScreen(){
  rotating=portrait;
  $('turn').hidden=!portrait;
  $('full').textContent=document.fullscreenElement||document.webkitFullscreenElement?'退出':'全屏';
- resize();
+ resize();refreshHUD();
 }
 async function enterWide(){
  const root=document.documentElement;
@@ -2911,7 +3114,7 @@ function resetInput(){
 canvas.onpointerdown=e=>{
  if(paused)return;
  const x=e.clientX,y=e.clientY;
- const move=e.pointerType!=='mouse'&&x<w*.36&&y>h*.43;
+ const move=e.pointerType!=='mouse'&&stickZone(x,y);
  fingers.set(e.pointerId,{x,y,move,drag:false});canvas.setPointerCapture(e.pointerId);
 };
 canvas.onpointermove=e=>{
@@ -2920,7 +3123,7 @@ canvas.onpointermove=e=>{
  if(!f.drag&&hypot(dx,dy)<6)return;
  f.drag=true;
  if(f.move){
-  const d=Math.max(34,hypot(dx,dy));
+  const d=Math.max(34*(layout.joy?.s||1),hypot(dx,dy));
   stick={dx:dx/d,dy:dy/d};
   $('joy').firstChild.style.transform='translate('+22*dx/d+'px,'+22*dy/d+'px)';
  }else{
@@ -2933,7 +3136,7 @@ canvas.onpointerup=e=>{
  const f=fingers.get(e.pointerId);if(!f)return;
  fingers.delete(e.pointerId);
  if(f.move){stick=null;$('joy').firstChild.style.transform=''}
- if(!f.drag)pick(e.clientX,e.clientY);
+ if(!f.drag&&!(f.move&&layout.joy))pick(e.clientX,e.clientY);
 };
 function pick(x,y,assist=false,pointerId){
  if(driving||ashore())return;
