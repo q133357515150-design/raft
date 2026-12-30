@@ -325,7 +325,7 @@ main:has(#veil:not([hidden]))>:not(#veil,#port){visibility:hidden}
 </main><div id="sleepFade" hidden>一觉到天亮</div>
 <div id="turn" hidden><article><h2>请横屏游玩</h2><p id="turnHint">游戏适合横屏游玩，竖屏时自动暂停。</p><button id="enterWide">进入横屏</button></article></div>
 <dialog id="apkOffer" aria-label="木筏求生">
- <a href="./木筏求生.apk?v=5" download="木筏求生.apk">下载游戏</a>
+ <a href="./木筏求生.apk?v=6" download="木筏求生.apk">下载游戏</a>
  <button type="button">关闭</button>
 </dialog>
 <script>
@@ -528,17 +528,26 @@ function finish(msg){
 // 静止时间累计到 30 秒时结算，暂停期间不计时。
 function survive(dt,moved){
  const factor=1+Math.min(.55,time/900);
+ // 满饱保护只影响饱食；水分仍按原来的静止时间结算。
+ const full=stats[1]===100;
+ const elapsed=time-L.fullUntil;
+ const active=full?(elapsed<=1e-8?0:Math.min(dt,elapsed)):dt;
  if(moved){
-  const rate=.264*factor;
-  const elapsed=time-L.fullUntil;
-  const active=stats[1]<100?dt:elapsed<1e-8?0:Math.min(dt,elapsed);
-  stats[1]=Math.max(0,stats[1]-active*rate);
-  stats[2]=Math.max(0,stats[2]-dt*rate*.6);
+  stats[1]=Math.max(0,stats[1]-active*.264*factor);
+  stats[2]=Math.max(0,stats[2]-dt*.264*factor*.6);
  }else{
   L.idleSeconds+=dt;
   if(L.idleSeconds>=30-1e-8){
    L.idleSeconds=Math.max(0,L.idleSeconds-30);
-   for(const i of [1,2])stats[i]=Math.max(0,stats[i]-1);
+   stats[2]=Math.max(0,stats[2]-1);
+  }
+  if(active>0){
+   // 满 60 秒后扣第一点，之后每静止 30 秒扣一点。
+   L.hungerIdle=full?30+active:L.hungerIdle+active;
+   if(L.hungerIdle>=30-1e-8){
+    L.hungerIdle=Math.max(0,L.hungerIdle-30);
+    stats[1]=Math.max(0,stats[1]-1);
+   }
   }
  }
  if(!stats[1]||!stats[2])stats[0]=Math.max(0,stats[0]-dt*factor*4);
@@ -554,7 +563,7 @@ function survive(dt,moved){
 }
 const logbook={nets:[],tools:{},pantry:{},armory:{},healTime:0,fullUntil:60,ore:0,coral:0,gold:0,maps:0,visits:0,catches:0,rare:0,quest:0,
  offer:0,taskDay:0,shop:0,trip:null,fish:null,tripAt:0,spot:0,bottle:0,mission:null};
-const L=logbook;L.idleSeconds=0;L.harvests={};L.woodNames=2;L.learned={};L.lessons=[];
+const L=logbook;L.idleSeconds=0;L.hungerIdle=0;L.harvests={};L.woodNames=2;L.learned={};L.lessons=[];
 Object.assign(L,{weapon:'木矛',dur:15,level:0,look:0,coat:0,sound:false,stormAt:48,stormEnd:0});
 let swing=0,flash=0;
 const storm=()=>time<L.stormEnd;
@@ -562,7 +571,7 @@ const gear={
  木矛:[1,15,3,1,0],弓箭:[1,24,4,3,1],鱼叉:[2,20,3,2,2],金属长矛:[3,32,2,1,5]
 };
 // 库存只保存数量和物品类型，面板在打开时读取当前存档中的材料与渔获。
-const provisions={烤兽肉:[55,4],淡水:[0,50],椰子:[25,25],鲜椰汁:[0,12],补给餐:[100,100]};
+const provisions={面包:[20,0],烤兽肉:[55,4],淡水:[0,50],椰子:[25,25],鲜椰汁:[0,12],补给餐:[100,100]};
 const cropGrades=['普通','优良','稀有','史诗'];
 // 名称、等级、分钟、饱食、水分、图标、果实颜色
 const crops=[
@@ -621,10 +630,11 @@ function cropBook(gold){
  choice('返回菜单',hub);
 }
 function put(name,n=1){L.pantry[name]=(L.pantry[name]||0)+n}
-function eat(f,d){
+function eat(f,d,hp=0){
+ stats[0]=Math.min(100,stats[0]+hp);
  const prior=stats[1];
  stats[1]=Math.min(100,prior+f);stats[2]=Math.min(100,stats[2]+d);
- if(prior<100&&stats[1]===100){L.fullUntil=time+60;L.healTime=0}
+ if(prior<100&&stats[1]===100){L.fullUntil=time+60;L.hungerIdle=0;L.healTime=0}
 }
 function packPage(index){
  page('背包');$('panel').classList.add('pack');
@@ -650,6 +660,12 @@ function itemArt(type,id){
  else if(type==='珊瑚'){
   c.lineWidth=.085;for(const s of [-1,1])path([0,.28,0,-.26,0,.05,s*.21,-.02,s*.24,-.2],null,'#ed755b');
  }else if(type==='金币'){oval(0,0,.27,.27,'#ffbe29',ink);oval(0,0,.18,.18,null,'#fff098')}
+ else if(type==='面包'){
+  c.rotate(-.34);
+  oval(0,.035,.41,.235,'#bd6729',ink);
+  oval(0,-.015,.395,.195,'#f4ac44');
+  for(const x of [-.18,0,.18])path([x-.05,-.14,x+.04,-.09,x+.075,.055,x-.015,.005],'#ffecaa','#9a4c22');
+ }
  else if(type==='淡水'||type==='鲜椰汁'){
   path([-.23,-.24,.23,-.24,.16,.3,-.16,.3],type==='淡水'?'#6ad8ff':'#fdf4bb',ink);path([0,.06,.08,-.34,.21,-.39],null,ink);
  }else if(type==='西瓜')path([-.32,.22,0,-.32,.32,.22],'#ff6956','#328252');
@@ -803,9 +819,10 @@ function meal(name){
  }
 }
 function consume(i){
- const name=L.slots[i].name,[f,d]=meal(name);
- if((!f||stats[1]>=100)&&(!d||stats[2]>=100)){notify('已经补满了');return false}
- transact({[name]:-1},i);eat(f,d);notify('已使用 '+name);return true;
+ const name=L.slots[i].name,[f,d,hp=0]=meal(name);
+ if((!f||stats[1]>=100)&&(!d||stats[2]>=100)&&(!hp||stats[0]>=100)){notify('已经补满了');return false}
+ if(!transact({[name]:-1},i))return false;
+ eat(f,d,hp);notify('已使用 '+name);return true;
 }
 function quick(i){
  if(paused||hook||driving)return;
@@ -846,7 +863,11 @@ function paintGrid(msg=''){
  const note=document.createElement('div');note.textContent=msg||(split?'拆分一半':s?'可移动或交换':'最下一行为快捷栏');box.append(note);
  if(!s)return;
  const name=s.name,act=(text,fn)=>choice(text,fn,true,box);
- if(meal(name))act('食用 +'+meal(name).join(' / '),()=>{if(consume(focus))paintGrid();else paintGrid('已经补满了')});
+ const values=meal(name);
+ if(values){
+  if(!msg&&!split)note.textContent=foodText(values);
+  act('食用',()=>{if(consume(focus))paintGrid();else paintGrid('已经补满了')});
+ }
  else if(name==='钩子')act('拿出钩子',()=>{selectItem(name);building=false;leave()});
  else if(plans[name])act('拿出摆放',()=>beginPlace(name));
  else if(toolspec[name]){
@@ -1377,7 +1398,7 @@ const netHalf=.41;
 function netAt(p){return L.nets.find(n=>n.x===p.x&&n.y===p.y)}
 
 // 每张网各自保存物资，按当前四向连接关系汇总，拆分无需迁移。
-const netGoods=['木块','塑料','叶子','矿石','金币'];
+const netGoods=['木块','塑料','叶子','矿石','金币','面包','淡水'];
 function netStock(group){
  const stock=netGoods.map(()=>0);
  for(const n of group)n.store.forEach((v,i)=>stock[i]+=v);
@@ -1580,8 +1601,7 @@ function machineMenu(t){
  for(let id=-1;id<20;id++){
   const raw=titleOf(id);
   if(!quantities()[raw]&&!(id>=0&&L.seen[id]))continue;
-  const [f,d]=food(id);
-  rows.push({name:'烤'+raw,icon:raw,need:{[raw]:1},desc:'饱食 +'+f+'　水分 +'+d+' · 4 秒',action:'烹饪',run(){
+  rows.push({name:'烤'+raw,icon:raw,need:{[raw]:1},desc:foodText(food(id))+' · 4 秒',action:'烹饪',run(){
    if(id<10)return start('烤'+raw,raw);
    page('确认烹饪'+raw+'？');choice('返回',()=>machineMenu(t));choice('确认烹饪',()=>start('烤'+raw,raw),true);
   }});
@@ -1954,6 +1974,7 @@ function restore(){
   manualRestore=!!d.fromManual;
   Object.assign(player,d.player);Object.assign(L,d.L);L.schema=d.L.schema;migrate();
   if(spear)L.armory[L.weapon]={dur:L.dur,level:L.level};
+  if(d.L.hungerIdle===undefined)L.hungerIdle=stats[1]===100?0:L.idleSeconds;
   if(d.L.fullUntil===undefined)L.fullUntil=stats[1]===100?time+60:0;
 
   if(shark){
@@ -1967,7 +1988,7 @@ const merchantNotice='商船已抵达，可进行交易';
 const lessons={
  hammer:['第一次制作建造锤',['拆除与回收','建造锤可以拆除建筑和设备。拆除墙壁时，窗户也会一并收回。'],['修理与加固','木块可以修理受损的木板和收集网。金属加固件能防止鲨鱼再次攻击这一格。']],
  storm:['暴风雨来了',['避雨','小屋和天花板下方可以抵挡暴风雨伤害。']],
- fish:['第一次获得鱼',['烹饪','烤架能把鱼烤熟。吃烤鱼可以恢复饱食度和水分。'],['鱼类图鉴','钓到新鱼种即可解锁对应图鉴。']],
+ fish:['第一次获得鱼',['烹饪','烤架能把鱼烤熟。烤鱼恢复饱食度和水分，稀有及以上的烤鱼还能恢复生命。'],['鱼类图鉴','钓到新鱼种即可解锁对应图鉴。']],
  seed:['第一次获得种子',['种植','种子可以种在菜圃里，成熟后就能采收。'],['农作物图鉴','首次收获作物即可解锁对应图鉴。']],
  shark:['鲨鱼正在靠近',['防御','武器可以击退鲨鱼。没能击退时，受袭的木板或收集网会被咬毁。'],['维护','建造锤可以修理和加固木板与收集网。']]
 };
@@ -2235,7 +2256,10 @@ const fishColors=[0x9cbdd8,0xdb9258,0x6da56c,0xfc7867,0x2055ae,0xffae29,0x2a91db
 const lengths=[.22,.19,.27,.23,.31,.16,.35,.19,.48,.32],heights=[.072,.14,.1,.14,.119,.16,.1,.145,.063,.13];
 const tier=id=>Math.floor(id%10/2);
 const titleOf=id=>id<0?'旧存鲜鱼':(id>=10?'闪光·':'')+species[id%10];
-const food=id=>id<0?[50,0]:[[15,2],[25,3],[40,5],[60,8],[90,12]][tier(id)];
+const food=id=>id<0?[50,0,0]:[[15,2,0],[25,3,0],[40,5,5],[60,8,10],[90,12,20]][tier(id)];
+function foodText(values){
+ return values.map((n,i)=>n?['饱食','水分','生命'][i]+' +'+n:'').filter(Boolean).join('　');
+}
 const duration=id=>[1,2,3,5,8][tier(id)];
 function rollFish(r=random(),side=random(),spark=random()){
  const grade=r<.642?0:r<.892?1:r<.972?2:r<.992?3:4;
@@ -2804,6 +2828,8 @@ function barrelLoot(){
  if(random()<.75)loot.叶子=1+Math.floor(random()*3);
  if(random()<.3)loot.矿石=1+Math.floor(random()*2);
  if(random()<.2)loot.金币=2+Math.floor(random()*5);
+ if(random()<.15)loot.面包=1;
+ if(random()<.10)loot.淡水=1;
  return loot;
 }
 function barrelModel(at){
@@ -4034,6 +4060,10 @@ function hands(){
    const end=grip(-.04,.37,.21);rod(palm,end,.014,wood);
    rod(end,add(end,up,.135),.03,held==='木矛'?wood:metal,.001);
   }else if(held==='木块')box3(grip(0,.07,.08),.18,.1,.13,wood,yaw);
+  else if(held==='面包'){
+   blob(grip(0,.08,.055),.15,.085,.073,0xd88932,yaw);
+   for(const x of [-.067,0,.067])rod(grip(x-.018,.05,.117),grip(x+.018,.105,.117),.009,0xffdf92);
+  }
   else if(held==='淡水'||held==='塑料')rod(palm,grip(0,.18,.05),.045,0x74d9ee,.03);
   else if(rawId(held)!==undefined)blob(grip(0,.08,.05),.128,.04,.06,0x83b9ce,yaw);
   else blob(grip(0,.075,.045),.079,.07,.08,held==='叶子'||held==='西瓜'?0x5eaf49:0xe3a654);
