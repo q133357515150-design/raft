@@ -313,7 +313,7 @@ main:has(#veil:not([hidden]))>:not(#veil,#port){visibility:hidden}
 #apkOffer :focus-visible{outline:2px solid #137994;outline-offset:2px}
 #apkOffer:not([open]){display:none}
 #apkOffer.fallback{position:fixed;inset:0;z-index:100;margin:auto;height:fit-content;box-shadow:0 0 0 100vmax #052f49bf}
-#voyage #editLayout{grid-column:1/-1}
+#voyage #music[aria-checked="true"]{background:#bdebd9}
 #aim{left:calc(50% - 4.5px);top:calc(50% - 4.5px)}
 [data-layout]{transform:translate(var(--dx),var(--dy)) scale(var(--zoom))!important;transform-origin:center;opacity:var(--alpha)}
 body.editHUD{background:#092836}
@@ -353,7 +353,7 @@ body.editHUD{background:#092836}
 <section><div class="chip" id="day"></div><button id="menu">菜单</button><button id="openPack">背包</button><button id="full">全屏</button><button id="pause" aria-label="暂停">❚❚</button></section></header>
 <div id="hud"></div>
 <button id="attack" hidden>攻击</button><button id="bedTurn" hidden>旋转床</button><button id="cancelBuild" hidden>取消</button><footer><div id="stormWarning" hidden></div><div id="tip"></div></footer>
-<div id="veil" hidden><article><h2 id="title"></h2><p id="summary"></p><div id="voyage"><button id="resume">继续游戏</button><button id="newGame">新游戏</button><button id="saveGame">保存存档</button><button id="loadGame">读取存档</button><button id="editLayout" hidden>页面布局</button></div></article></div>
+<div id="veil" hidden><article><h2 id="title"></h2><p id="summary"></p><div id="voyage"><button id="resume">继续游戏</button><button id="newGame">新游戏</button><button id="saveGame">保存存档</button><button id="loadGame">读取存档</button><button id="music" role="switch" aria-label="背景音乐" hidden></button><button id="editLayout" hidden>页面布局</button></div></article></div>
 <div id="port" hidden><div id="panel"><header><b id="heading"></b><div id="tabs" hidden></div><button id="close">关闭</button></header><div id="stock"></div><div id="content"></div><div id="note"></div><div id="choices"></div></div></div>
 </main><div id="sleepFade" hidden>一觉到天亮</div>
 <div id="turn" hidden><article><h2>请横屏游玩</h2><p id="turnHint">游戏适合横屏游玩，竖屏时自动暂停。</p><button id="enterWide">进入横屏</button></article></div>
@@ -372,7 +372,7 @@ body.editHUD{background:#092836}
  <div id="layoutError" role="alert" hidden></div>
 </div>
 <dialog id="apkOffer" aria-label="木筏求生">
- <a href="./木筏求生.apk?v=8" download="木筏求生.apk">下载游戏</a>
+ <a href="./木筏求生.apk?v=9" download="木筏求生.apk">下载游戏</a>
  <button type="button">关闭</button>
 </dialog>
 <script>
@@ -413,7 +413,7 @@ function pause(stop=true){
  if(!$('port').hidden||(!stop&&opening))return;
  $('resume').disabled=opening&&!hasWorld;
  $('saveGame').hidden=opening||ended;
- $('editLayout').hidden=opening||ended;
+ $('music').hidden=$('editLayout').hidden=opening||ended;
  resetInput();paused=stop;keys.clear();$('veil').hidden=!stop;
  $('title').textContent='航行暂停';$('summary').textContent='打捞 '+total+' 件 · 击退 '+hits+' 次 · '+score()+' 分';
  if(opening){
@@ -421,8 +421,37 @@ function pause(stop=true){
   $('summary').textContent=!saveOK?'无法访问本地存档':hasWorld?'第 '+day()+' 天 · '+tiles.length+' 块甲板':'准备开启第一次航行';
  }
 }
+const bgm=new Audio();
+bgm.loop=true;
+bgm.volume=.5;
+bgm.preload='none';
+bgm.src='./game_audio.mp3';
+let musicOn=true;
+try{ musicOn=localStorage.getItem('raft-bgm')!=='off' }catch{}
+function syncMusic(){
+ const button=$('music');
+ button.textContent=musicOn?'背景音乐 · 开':'背景音乐 · 关';
+ button.setAttribute('aria-checked',String(musicOn));
+ if(!musicOn||opening||ended||document.hidden){bgm.pause();return}
+ if(bgm.paused)bgm.play().catch(err=>{
+  if(err.name!=='AbortError'&&musicOn)button.textContent=err.name==='NotAllowedError'?'点按播放音乐':'音乐加载失败';
+ });
+}
+$('music').onclick=()=>{
+ if(musicOn&&bgm.paused&&!bgm.error){syncMusic();return}
+ else musicOn=!musicOn;
+ try{localStorage.setItem('raft-bgm',musicOn?'on':'off')}catch{}
+ syncMusic();
+};
+function retryMusic(e){
+ if(musicOn&&!opening&&!ended&&bgm.paused&&!bgm.error&&e.target!==$('music'))syncMusic();
+}
+for(const event of ['click','keydown'])document.addEventListener(event,retryMusic,true);
+document.addEventListener('visibilitychange',syncMusic);
+addEventListener('pagehide',()=>bgm.pause());
+addEventListener('pageshow',syncMusic);
 function sail(){
- opening=false;hasWorld=true;pause(false);save();
+ opening=false;hasWorld=true;pause(false);syncMusic();save();
  notify(saveOK?'第 '+day()+' 天 · '+phaseName():'本次游戏无法保存');
 }
 function newGame(){
@@ -572,7 +601,7 @@ function display(){
  });
 }
 function finish(msg){
- ended=true;save();pause();$('title').textContent=msg;$('resume').textContent='重新出海';
+ ended=true;syncMusic();save();pause();$('title').textContent=msg;$('resume').textContent='重新出海';
 }
 // 静止时间累计到 30 秒时结算，暂停期间不计时。
 function survive(dt,moved){
